@@ -1,0 +1,83 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:CIrc.Desktop.Views"
+        x:Class="CIrc.Desktop.Views.ServerEditorDialog"
+        x:CompileBindings="False"
+        Title="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverEditTitle]}"
+        Width="460" Height="440"
+        Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False">
+
+  <Grid RowDefinitions="*,Auto" Margin="16">
+    <StackPanel Grid.Row="0" Spacing="14">
+      <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverEditTitle]}"
+                 FontWeight="Bold" FontSize="16"/>
+
+      <!-- Address section -->
+      <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+              BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+              BorderThickness="1" CornerRadius="6" Padding="12">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="*,110" ColumnSpacing="10">
+            <StackPanel Spacing="4">
+              <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverHost]}" FontSize="12" Opacity="0.7"/>
+              <TextBox Text="{Binding Server.Host}"/>
+            </StackPanel>
+            <StackPanel Spacing="4" Grid.Column="1">
+              <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverPort]}" FontSize="12" Opacity="0.7"/>
+              <NumericUpDown Value="{Binding Server.Port}" Minimum="1" Maximum="65535"/>
+            </StackPanel>
+          </Grid>
+
+          <StackPanel Spacing="6">
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkEnabled]}"
+                      IsChecked="{Binding Server.Enabled}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverUseIpv6]}"
+                      IsChecked="{Binding Server.UseIpv6}"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- Security section -->
+      <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+              BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+              BorderThickness="1" CornerRadius="6" Padding="12">
+        <StackPanel Spacing="6">
+          <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.securitySection]}" FontWeight="SemiBold" FontSize="13"/>
+          <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverTls]}"
+                    IsChecked="{Binding Server.UseTls}"/>
+          <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverStartTls]}"
+                    IsChecked="{Binding Server.UseStartTls}"/>
+          <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverAcceptInvalid]}"
+                    IsChecked="{Binding Server.AcceptInvalidCertificate}"/>
+          <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverCheckRevocation]}"
+                    IsChecked="{Binding Server.CheckCertificateRevocation}"/>
+        </StackPanel>
+      </Border>
+
+      <!-- Advanced section -->
+      <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+              BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+              BorderThickness="1" CornerRadius="6" Padding="12">
+        <StackPanel Spacing="8">
+          <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkAdvanced]}" FontWeight="SemiBold" FontSize="13"/>
+          <StackPanel Spacing="4">
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverSniHost]}" FontSize="12" Opacity="0.7"/>
+            <TextBox Text="{Binding Server.SniHost}"/>
+          </StackPanel>
+          <StackPanel Spacing="4">
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverFingerprint]}" FontSize="12" Opacity="0.7"/>
+            <TextBox Text="{Binding Server.PinnedFingerprint}"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+
+    <!-- Buttons -->
+    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0" Spacing="8">
+      <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[button.ok]}" Click="OnOkClick" Padding="18,5"/>
+      <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[button.cancel]}" Click="OnCancelClick" Padding="18,5"/>
+    </StackPanel>
+  </Grid>
+</Window>

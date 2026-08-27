@@ -1,0 +1,53 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:CIrc.Desktop.Views"
+        xmlns:ui="clr-namespace:CIrc.Desktop.Views"
+        x:Class="CIrc.Desktop.Views.ChannelEditorDialog"
+        x:CompileBindings="False"
+        Title="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelEditTitle]}"
+        Width="420" Height="340"
+        Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False">
+
+  <Grid RowDefinitions="*,Auto" Margin="16">
+    <StackPanel Grid.Row="0" Spacing="12">
+      <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelEditTitle]}"
+                 FontWeight="Bold" FontSize="16"/>
+
+      <!-- Name & Key -->
+      <Grid ColumnDefinitions="*,160" ColumnSpacing="12">
+        <StackPanel Spacing="4">
+          <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelName]}" Opacity="0.7"/>
+          <TextBox Text="{Binding Channel.Name}"/>
+        </StackPanel>
+        <StackPanel Spacing="4" Grid.Column="1">
+          <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelKey]}" Opacity="0.7"/>
+          <TextBox Text="{Binding Channel.Key}" PasswordChar="*"/>
+        </StackPanel>
+      </Grid>
+
+      <!-- Options -->
+      <StackPanel Spacing="8">
+        <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelAutoJoin]}"
+                  IsChecked="{Binding Channel.AutoJoin}"/>
+        <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelEnableLogging]}"
+                  IsChecked="{Binding Channel.EnableLogging}"/>
+        <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelShowJoinPart]}"
+                  IsChecked="{Binding Channel.ShowJoinPart}"/>
+      </StackPanel>
+
+      <!-- Join delay -->
+      <StackPanel Spacing="4">
+        <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelJoinDelay]}" Opacity="0.7"/>
+        <NumericUpDown Value="{Binding Channel.JoinDelay}" Minimum="0" Maximum="60000" Width="140" HorizontalAlignment="Left"/>
+      </StackPanel>
+    </StackPanel>
+
+    <!-- Buttons -->
+    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0" Spacing="8">
+      <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[button.ok]}" Click="OnOkClick" Padding="18,5"/>
+      <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[button.cancel]}" Click="OnCancelClick" Padding="18,5"/>
+    </StackPanel>
+  </Grid>
+</Window>

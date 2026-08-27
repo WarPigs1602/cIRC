@@ -1,0 +1,43 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:CIrc.Desktop.Views"
+        xmlns:vm="clr-namespace:CIrc.Desktop.ViewModels"
+        x:Class="CIrc.Desktop.Views.ScriptEditorWindow"
+        x:DataType="vm:ScriptEditorViewModel"
+        Title="Script Editor"
+        Width="800" Height="600"
+        Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
+        WindowStartupLocation="CenterOwner">
+
+  <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="8">
+    <!-- Toolbar -->
+    <DockPanel Grid.Row="0" Margin="0,0,0,8">
+      <Button Content="New" Click="OnNewClick" Margin="0,0,4,0" Padding="12,4"/>
+      <Button Content="Open" Click="OnOpenClick" Margin="0,0,4,0" Padding="12,4"/>
+      <Button Content="Save" Click="OnSaveClick" Margin="0,0,4,0" Padding="12,4"/>
+      <Button Content="Save As..." Click="OnSaveAsClick" Margin="0,0,16,0" Padding="12,4"/>
+      <Button Content="Run" Click="OnRunClick" Padding="12,4"/>
+    </DockPanel>
+
+    <!-- Editor -->
+    <TextBox Grid.Row="1" x:Name="EditorTextBox"
+             AcceptsReturn="True"
+             FontFamily="Consolas, Cascadia Mono, monospace"
+             FontSize="13"
+             Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+             Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}"
+             Text="{Binding Content}"
+             Watermark="Enter Lua script here..."/>
+
+    <!-- Status / Output -->
+    <Border Grid.Row="2" Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" Margin="0,8,0,0" Padding="8,4"
+            IsVisible="{Binding Output, Converter={x:Static views:Converters.IsNotEmpty}}">
+      <SelectableTextBlock Text="{Binding Output}" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" FontSize="11"/>
+    </Border>
+
+    <!-- Bottom buttons -->
+    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0" Spacing="8">
+      <Button Content="Close" Click="OnCloseClick" Padding="16,5"/>
+    </StackPanel>
+  </Grid>
+</Window>

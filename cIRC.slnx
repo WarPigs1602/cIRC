@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/cIRC.Core/cIRC.Core.csproj" />
+    <Project Path="src/cIRC.Desktop/cIRC.Desktop.csproj" />
+    <Project Path="src/cIRC.Scripting.Lua/cIRC.Scripting.Lua.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/cIRC.Core.Tests/cIRC.Core.Tests.csproj" />
+  </Folder>
+</Solution>

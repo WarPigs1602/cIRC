@@ -1,0 +1,402 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:CIrc.Desktop.ViewModels"
+        xmlns:views="clr-namespace:CIrc.Desktop.Views"
+        xmlns:ui="clr-namespace:CIrc.Desktop.Views"
+        x:Class="CIrc.Desktop.Views.SettingsWindow"
+        x:DataType="vm:SettingsViewModel"
+        Title="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.settingsTitle]}"
+        Width="860" Height="600"
+        Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
+        WindowStartupLocation="CenterOwner">
+
+  <Grid RowDefinitions="*,Auto" Margin="12">
+    <Grid Grid.Row="0" ColumnDefinitions="240,*">
+      <!-- Navigation tree -->
+      <Border Grid.Column="0" Margin="0,0,10,0"
+              Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+              BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+              BorderThickness="1" CornerRadius="6">
+        <TreeView x:Name="SectionTree" Margin="4" SelectionChanged="OnSectionChanged"
+                  SelectionMode="Single">
+          <!-- Identity -->
+          <TreeViewItem x:Name="NodeIdentity" Tag="Identity" IsExpanded="True"
+                        Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.settingsGeneral]}">
+            <TreeViewItem x:Name="NodeIdentityProfile" Tag="IdentityProfile"
+                          Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.identityProfile]}"/>
+            <TreeViewItem x:Name="NodeIdentd" Tag="Identd"
+                          Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.identServer]}"/>
+          </TreeViewItem>
+
+          <!-- Appearance -->
+          <TreeViewItem x:Name="NodeAppearance" Tag="Appearance" IsExpanded="True"
+                        Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.settingsAppearance]}">
+            <TreeViewItem x:Name="NodeAppearanceTheme" Tag="AppearanceTheme"
+                          Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.themeFont]}"/>
+            <TreeViewItem x:Name="NodeAppearanceDisplay" Tag="AppearanceDisplay"
+                          Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.displayOptions]}"/>
+          </TreeViewItem>
+
+          <!-- Behavior -->
+          <TreeViewItem x:Name="NodeBehavior" Tag="Behavior" IsExpanded="True"
+                        Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.settingsBehaviour]}">
+            <TreeViewItem x:Name="NodeBehaviorConnection" Tag="BehaviorConnection"
+                          Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.connectionBehavior]}"/>
+            <TreeViewItem x:Name="NodeBehaviorInput" Tag="BehaviorInput"
+                          Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.inputCompletion]}"/>
+            <TreeViewItem x:Name="NodeBehaviorCtcp" Tag="BehaviorCtcp"
+                          Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.ctcpSettings]}"/>
+          </TreeViewItem>
+
+          <!-- Notifications -->
+          <TreeViewItem x:Name="NodeNotifications" Tag="Notifications" IsExpanded="True"
+                        Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.settingsNotifications]}">
+            <TreeViewItem x:Name="NodeNotifyEvents" Tag="NotifyEvents"
+                          Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.notifyEvents]}"/>
+            <TreeViewItem x:Name="NodeNotifyHighlight" Tag="NotifyHighlight"
+                          Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.highlightWords]}"/>
+          </TreeViewItem>
+
+          <!-- Logging -->
+          <TreeViewItem x:Name="NodeLogging" Tag="Logging"
+                        Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.settingsLogging]}"/>
+
+          <!-- Scripting -->
+          <TreeViewItem x:Name="NodeScripting" Tag="Scripting"
+                        Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.settingsScripting]}"/>
+
+          <!-- Networks -->
+          <TreeViewItem x:Name="NodeNetworks" Tag="Networks"
+                        Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.settingsNetworks]}"/>
+        </TreeView>
+      </Border>
+
+      <!-- Content area -->
+      <ScrollViewer Grid.Column="1" Margin="8,0,0,0">
+        <Grid>
+          <!-- Identity: User Profile -->
+          <StackPanel x:Name="IdentityProfilePanel" IsVisible="False" Spacing="10" Margin="4">
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.identityProfile]}"
+                       FontWeight="Bold" FontSize="16" Margin="0,0,0,8"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.nickname]}" FontWeight="SemiBold"/>
+            <TextBox Text="{Binding Identity.Nickname}" Watermark="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.nickname]}"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.alternateNicknames]}" FontWeight="SemiBold"/>
+            <TextBox Text="{Binding Identity.AlternateNicknamesText}" Watermark="Comma-separated list"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.username]}" FontWeight="SemiBold"/>
+            <TextBox Text="{Binding Identity.UserName}" Watermark="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.username]}"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.realName]}" FontWeight="SemiBold"/>
+            <TextBox Text="{Binding Identity.RealName}" Watermark="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.realName]}"/>
+
+            <Separator Margin="0,6"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.messages]}" FontWeight="Bold" FontSize="14"/>
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.quitMessage]}" FontWeight="SemiBold"/>
+            <TextBox Text="{Binding Identity.QuitMessage}" Watermark="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.quitMessage]}"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.partMessage]}" FontWeight="SemiBold"/>
+            <TextBox Text="{Binding Identity.PartMessage}" Watermark="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.partMessage]}"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.awayMessage]}" FontWeight="SemiBold"/>
+            <TextBox Text="{Binding Identity.AwayMessage}" Watermark="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.awayMessage]}"/>
+          </StackPanel>
+
+          <!-- Identity: Ident Server -->
+          <StackPanel x:Name="IdentdPanel" IsVisible="False" Spacing="10" Margin="4">
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.identServer]}"
+                       FontWeight="Bold" FontSize="16" Margin="0,0,0,8"/>
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.identServerDescription]}"
+                       TextWrapping="Wrap" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
+
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.identEnabled]}"
+                      IsChecked="{Binding Configuration.Identd.Enabled}"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.identPort]}" FontWeight="SemiBold"/>
+            <NumericUpDown Value="{Binding Configuration.Identd.Port}" Minimum="1" Maximum="65535" Width="140" HorizontalAlignment="Left"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.identUsername]}" FontWeight="SemiBold"/>
+            <TextBox Text="{Binding Configuration.Identd.Username}" Watermark="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.identUsernameWatermark]}"/>
+          </StackPanel>
+
+          <!-- Appearance: Theme & Font -->
+          <StackPanel x:Name="AppearanceThemePanel" IsVisible="False" Spacing="10" Margin="4">
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.themeFont]}"
+                       FontWeight="Bold" FontSize="16" Margin="0,0,0,8"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.language]}" FontWeight="SemiBold"/>
+            <ComboBox ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SelectedLanguage}" Width="200" HorizontalAlignment="Left">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding NativeName}"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.theme]}" FontWeight="SemiBold"/>
+            <ComboBox ItemsSource="{Binding ThemeOptions}" SelectedItem="{Binding Appearance.Theme}" Width="200" HorizontalAlignment="Left"/>
+
+            <Separator Margin="0,6"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.font]}" FontWeight="SemiBold"/>
+            <ComboBox x:Name="FontBox" ItemsSource="{Binding FontFamilies}" SelectedItem="{Binding Appearance.FontFamily}" Width="280" HorizontalAlignment="Left"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.fontSize]}" FontWeight="SemiBold"/>
+            <NumericUpDown Value="{Binding Appearance.FontSize}" Minimum="8" Maximum="24" Increment="1" Width="140" HorizontalAlignment="Left"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.timestampFormat]}" FontWeight="SemiBold"/>
+            <TextBox Text="{Binding Appearance.TimestampFormat}" Watermark="HH:mm:ss" Width="160" HorizontalAlignment="Left"/>
+          </StackPanel>
+
+          <!-- Appearance: Display Options -->
+          <StackPanel x:Name="AppearanceDisplayPanel" IsVisible="False" Spacing="10" Margin="4">
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.displayOptions]}"
+                       FontWeight="Bold" FontSize="16" Margin="0,0,0,8"/>
+
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.showTimestamps]}" IsChecked="{Binding Appearance.ShowTimestamps}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.colorNicknames]}" IsChecked="{Binding Appearance.ColorNicknames}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.showNickList]}" IsChecked="{Binding Appearance.ShowNickList}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.showTopicBar]}" IsChecked="{Binding Appearance.ShowTopicBar}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.showJoinPart]}" IsChecked="{Binding Appearance.ShowJoinPartQuit}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.showModes]}" IsChecked="{Binding Appearance.ShowModeChanges}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.stripFormatting]}" IsChecked="{Binding Appearance.StripIncomingFormatting}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.compactLayout]}" IsChecked="{Binding Appearance.CompactLayout}"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.scrollback]}" FontWeight="SemiBold"/>
+            <NumericUpDown Value="{Binding Appearance.Scrollback}" Minimum="100" Maximum="50000" Increment="100" Width="160" HorizontalAlignment="Left"/>
+          </StackPanel>
+
+          <!-- Behavior: Connection -->
+          <StackPanel x:Name="BehaviorConnectionPanel" IsVisible="False" Spacing="10" Margin="4">
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.connectionBehavior]}"
+                       FontWeight="Bold" FontSize="16" Margin="0,0,0,8"/>
+
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.autoConnect]}" IsChecked="{Binding Behaviour.AutoConnectOnStart}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.rejoinChannels]}" IsChecked="{Binding Behaviour.RejoinChannelsOnReconnect}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.rejoinOnKick]}" IsChecked="{Binding Behaviour.RejoinOnKick}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.confirmQuit]}" IsChecked="{Binding Behaviour.ConfirmOnQuit}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.requestChatHistory]}" IsChecked="{Binding Behaviour.RequestChatHistory}"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.autoAwayMinutes]}" FontWeight="SemiBold"/>
+            <NumericUpDown Value="{Binding Behaviour.AutoAwayMinutes}" Minimum="1" Maximum="120" Width="140" HorizontalAlignment="Left"/>
+          </StackPanel>
+
+          <!-- Behavior: Input & Completion -->
+          <StackPanel x:Name="BehaviorInputPanel" IsVisible="False" Spacing="10" Margin="4">
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.inputCompletion]}"
+                       FontWeight="Bold" FontSize="16" Margin="0,0,0,8"/>
+
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.typingNotifications]}" IsChecked="{Binding Behaviour.SendTypingNotifications}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.tabCompleteEmoji]}" IsChecked="{Binding Behaviour.TabCompleteEmoji}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.sortNicksByRank]}" IsChecked="{Binding Behaviour.SortNickListByRank}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.whoisOnDoubleClick]}" IsChecked="{Binding Behaviour.WhoisOnDoubleClick}"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.commandCharacter]}" FontWeight="SemiBold"/>
+            <TextBox Text="{Binding Behaviour.CommandCharacter}" MaxLength="1" Width="60" HorizontalAlignment="Left"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.completionSuffix]}" FontWeight="SemiBold"/>
+            <TextBox Text="{Binding Behaviour.NickCompletionSuffix}" Width="80" HorizontalAlignment="Left"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.maxNickCompletions]}" FontWeight="SemiBold"/>
+            <NumericUpDown Value="{Binding Behaviour.MaximumNickCompletions}" Minimum="1" Maximum="100" Width="140" HorizontalAlignment="Left"/>
+          </StackPanel>
+
+          <!-- Behavior: CTCP -->
+          <StackPanel x:Name="BehaviorCtcpPanel" IsVisible="False" Spacing="10" Margin="4">
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.ctcpSettings]}"
+                       FontWeight="Bold" FontSize="16" Margin="0,0,0,8"/>
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.ctcpDescription]}"
+                       TextWrapping="Wrap" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
+
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.ctcpVersion]}" IsChecked="{Binding Behaviour.AnswerCtcpVersion}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.ctcpPing]}" IsChecked="{Binding Behaviour.AnswerCtcpPing}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.ctcpTime]}" IsChecked="{Binding Behaviour.AnswerCtcpTime}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.ctcpClientInfo]}" IsChecked="{Binding Behaviour.AnswerCtcpClientInfo}"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.ctcpVersionReply]}" FontWeight="SemiBold"/>
+            <TextBox Text="{Binding Behaviour.CtcpVersionReply}"/>
+          </StackPanel>
+
+          <!-- Notifications: Events -->
+          <StackPanel x:Name="NotifyEventsPanel" IsVisible="False" Spacing="10" Margin="4">
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.notifyEvents]}"
+                       FontWeight="Bold" FontSize="16" Margin="0,0,0,8"/>
+
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.highlightOnNick]}" IsChecked="{Binding Notifications.HighlightOnNickname}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.notifyOnPrivateMessage]}" IsChecked="{Binding Notifications.NotifyOnPrivateMessage}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.notifyOnHighlight]}" IsChecked="{Binding Notifications.NotifyOnHighlight}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.notifyOnInvite]}" IsChecked="{Binding Notifications.NotifyOnInvite}"/>
+
+            <Separator Margin="0,6"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.notificationActions]}" FontWeight="Bold" FontSize="14"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.desktopNotifications]}" IsChecked="{Binding Notifications.DesktopNotifications}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.flashTaskbar]}" IsChecked="{Binding Notifications.FlashTaskbar}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.playSound]}" IsChecked="{Binding Notifications.PlaySound}"/>
+          </StackPanel>
+
+          <!-- Notifications: Highlight Words -->
+          <StackPanel x:Name="NotifyHighlightPanel" IsVisible="False" Spacing="10" Margin="4">
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.highlightWords]}"
+                       FontWeight="Bold" FontSize="16" Margin="0,0,0,8"/>
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.highlightWordsDescription]}"
+                       TextWrapping="Wrap" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
+
+            <TextBox Text="{Binding Notifications.HighlightWordsText}" AcceptsReturn="True" Height="160"
+                     Watermark="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.highlightWordsWatermark]}"/>
+          </StackPanel>
+
+          <!-- Logging -->
+          <StackPanel x:Name="LoggingPanel" IsVisible="False" Spacing="10" Margin="4">
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.settingsLogging]}"
+                       FontWeight="Bold" FontSize="16" Margin="0,0,0,8"/>
+
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.loggingEnabled]}" IsChecked="{Binding Logging.Enabled}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.loggingPerTarget]}" IsChecked="{Binding Logging.SeparateFilePerTarget}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.logJoinsAndParts]}" IsChecked="{Binding Logging.LogJoinsAndParts}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.loggingRaw]}" IsChecked="{Binding Logging.LogRawTraffic}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.logStripFormatting]}" IsChecked="{Binding Logging.StripFormatting}"/>
+
+            <Separator Margin="0,6"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.loggingDirectory]}" FontWeight="SemiBold"/>
+            <TextBox Text="{Binding Logging.Directory}"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.maxFileSize]}" FontWeight="SemiBold"/>
+            <NumericUpDown Value="{Binding Logging.MaxFileSizeMegabytes}" Minimum="1" Maximum="100" Width="140" HorizontalAlignment="Left"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.retainedFiles]}" FontWeight="SemiBold"/>
+            <NumericUpDown Value="{Binding Logging.RetainedFiles}" Minimum="1" Maximum="20" Width="140" HorizontalAlignment="Left"/>
+          </StackPanel>
+
+          <!-- Scripting -->
+          <StackPanel x:Name="ScriptingPanel" IsVisible="False" Spacing="10" Margin="4">
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.settingsScripting]}"
+                       FontWeight="Bold" FontSize="16" Margin="0,0,0,8"/>
+
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.scriptingEnabled]}" IsChecked="{Binding Scripting.Enabled}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.allowFileAccess]}" IsChecked="{Binding Scripting.AllowFileAccess}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.allowRawSend]}" IsChecked="{Binding Scripting.AllowRawSend}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.loadPluginAssemblies]}" IsChecked="{Binding Scripting.LoadPluginAssemblies}"/>
+
+            <Separator Margin="0,6"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.scriptDirectory]}" FontWeight="SemiBold"/>
+            <TextBox Text="{Binding Scripting.ScriptDirectory}"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.pluginDirectory]}" FontWeight="SemiBold"/>
+            <TextBox Text="{Binding Scripting.PluginDirectory}"/>
+
+            <Separator Margin="0,6"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.instructionLimit]}" FontWeight="SemiBold"/>
+            <NumericUpDown Value="{Binding Scripting.InstructionLimit}" Minimum="0" Maximum="100000000" Increment="1000000" Width="180" HorizontalAlignment="Left"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.timeoutMs]}" FontWeight="SemiBold"/>
+            <NumericUpDown Value="{Binding Scripting.TimeoutMilliseconds}" Minimum="100" Maximum="30000" Increment="100" Width="160" HorizontalAlignment="Left"/>
+          </StackPanel>
+
+          <!-- Networks -->
+          <Grid x:Name="NetworksPanel" IsVisible="False" ColumnDefinitions="260,*" Margin="4">
+            <StackPanel Grid.Column="0" Spacing="8" Margin="0,0,12,0">
+              <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.configuredNetworks]}"
+                         FontWeight="Bold" FontSize="16"/>
+
+              <ListBox ItemsSource="{Binding Networks}" SelectedItem="{Binding SelectedNetwork}" Height="300">
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <CheckBox IsChecked="{Binding Enabled}" IsHitTestVisible="False"/>
+                      <TextBlock Text="{Binding Name}"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.addNetwork]}" Command="{Binding AddNetworkCommand}"/>
+                <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.removeNetwork]}" Command="{Binding RemoveNetworkCommand}" CommandParameter="{Binding SelectedNetwork}"/>
+                <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.editNetwork]}" Click="OnEditNetworkClick"/>
+              </StackPanel>
+            </StackPanel>
+
+            <ScrollViewer Grid.Column="1" IsVisible="{Binding SelectedNetwork, Converter={x:Static views:Converters.IsNotNull}}">
+              <StackPanel Spacing="14" Margin="8,0,0,0">
+                <TextBlock Text="{Binding SelectedNetwork.Name}" FontWeight="Bold" FontSize="16"/>
+
+                <!-- Servers -->
+                <StackPanel Spacing="6">
+                  <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkServers]}" FontWeight="Bold" FontSize="14"/>
+                  <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+                          BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                          BorderThickness="1" CornerRadius="4" Padding="8"
+                          IsVisible="{Binding SelectedNetwork.Servers.Count, Converter={x:Static views:Converters.IsPositive}}">
+                    <ItemsControl ItemsSource="{Binding SelectedNetwork.Servers}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2">
+                            <CheckBox IsChecked="{Binding Enabled}" IsHitTestVisible="False" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Host}" VerticalAlignment="Center"/>
+                            <TextBlock Text=":" VerticalAlignment="Center" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
+                            <TextBlock Text="{Binding Port}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                            <TextBlock Text="TLS" Foreground="#4caf50" VerticalAlignment="Center" IsVisible="{Binding UseTls}"/>
+                            <TextBlock Text="STARTTLS" Foreground="#9ccc65" VerticalAlignment="Center" IsVisible="{Binding UseStartTls}"/>
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Border>
+                  <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.noServers]}"
+                             Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                             IsVisible="{Binding SelectedNetwork.Servers.Count, Converter={x:Static views:Converters.IsZero}}"/>
+                </StackPanel>
+
+                <!-- Channels -->
+                <StackPanel Spacing="6">
+                  <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkChannels]}" FontWeight="Bold" FontSize="14"/>
+                  <ItemsControl ItemsSource="{Binding SelectedNetwork.Channels}"
+                                IsVisible="{Binding SelectedNetwork.Channels.Count, Converter={x:Static views:Converters.IsPositive}}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2">
+                          <TextBlock Text="{Binding Name}"/>
+                          <TextBlock Text="(auto)" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" IsVisible="{Binding AutoJoin}"/>
+                          <TextBlock Text="{Binding Key, StringFormat='key: {0}'}" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                     IsVisible="{Binding Key, Converter={x:Static views:Converters.IsNotEmpty}}"/>
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.noChannels]}"
+                             Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                             IsVisible="{Binding SelectedNetwork.Channels.Count, Converter={x:Static views:Converters.IsZero}}"/>
+                </StackPanel>
+
+                <!-- Authentication -->
+                <StackPanel Spacing="6">
+                  <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkSasl]}" FontWeight="Bold" FontSize="14"/>
+                  <TextBlock Text="{Binding SelectedNetwork.Sasl.Enabled, StringFormat='Enabled: {0}'}"/>
+                  <TextBlock Text="{Binding SelectedNetwork.Sasl.Username, StringFormat='Username: {0}'}"
+                             IsVisible="{Binding SelectedNetwork.Sasl.Username, Converter={x:Static views:Converters.IsNotEmpty}}"/>
+                  <TextBlock Text="{Binding SelectedNetwork.AutoConnect, StringFormat='Auto-connect: {0}'}"/>
+                </StackPanel>
+
+                <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.networksHelp]}"
+                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}" FontStyle="Italic"/>
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
+        </Grid>
+      </ScrollViewer>
+    </Grid>
+
+    <!-- Buttons -->
+    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0" Spacing="10">
+      <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[button.ok]}" Click="OnOkClick" Padding="20,6"/>
+      <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[button.cancel]}" Click="OnCancelClick" Padding="20,6"/>
+      <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[button.apply]}" Click="OnApplyClick" Padding="20,6"/>
+    </StackPanel>
+  </Grid>
+</Window>

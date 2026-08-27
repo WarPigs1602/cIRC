@@ -1,0 +1,272 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:CIrc.Desktop.ViewModels"
+        xmlns:views="clr-namespace:CIrc.Desktop.Views"
+        xmlns:ui="clr-namespace:CIrc.Desktop.Views"
+         x:Class="CIrc.Desktop.Views.MainWindow"
+         x:Name="Root"
+         x:CompileBindings="False"
+        Title="{Binding Source={x:Static ui:Tr.Instance}, Path=[app.name]}"
+        Width="1100" Height="720"
+        Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}">
+
+  <Window.Styles>
+    <Style Selector="TextBlock.animated-dots">
+      <Setter Property="Opacity" Value="1.0"/>
+    </Style>
+    <Style Selector="TextBlock.animated-dots">
+      <Style.Animations>
+        <Animation Duration="0:0:1.5" IterationCount="Infinite" FillMode="None">
+          <KeyFrame Cue="0%">
+            <Setter Property="Opacity" Value="1.0"/>
+          </KeyFrame>
+          <KeyFrame Cue="50%">
+            <Setter Property="Opacity" Value="0.3"/>
+          </KeyFrame>
+          <KeyFrame Cue="100%">
+            <Setter Property="Opacity" Value="1.0"/>
+          </KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+  </Window.Styles>
+
+  <Grid RowDefinitions="Auto,Auto,*,Auto">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="220"/>
+      <ColumnDefinition Width="*"/>
+      <ColumnDefinition Width="{Binding ActiveChannel.ShowNickListForChannel, Converter={x:Static views:Converters.NickListColumnWidth}}"/>
+    </Grid.ColumnDefinitions>
+    <!-- Menu bar -->
+        <Menu Grid.Row="0" Grid.ColumnSpan="3" Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}">
+      <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.file]}">
+        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.networkConnect]}" Command="{Binding ConnectAllCommand}"/>
+        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.networkDisconnect]}" Command="{Binding DisconnectAllCommand}"/>
+        <Separator/>
+        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.toolsSettings]}" Command="{Binding OpenSettingsCommand}"/>
+        <Separator/>
+        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.quit]}" Command="{Binding QuitCommand}"/>
+      </MenuItem>
+      <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.edit]}">
+        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.copy]}" InputGesture="Ctrl+C"/>
+        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.selectAll]}" InputGesture="Ctrl+A"/>
+        <Separator/>
+        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.clearScrollback]}"/>
+      </MenuItem>
+      <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.view]}">
+        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.viewNickList]}" InputGesture="Ctrl+Shift+N"/>
+        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.viewTopicBar]}" InputGesture="Ctrl+Shift+T"/>
+        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.statusBar]}" InputGesture="Ctrl+Shift+S"/>
+        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.colorPalette]}" InputGesture="Shift+Alt+C"/>
+      </MenuItem>
+         <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.tools]}">
+           <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.toolsScripts]}" Command="{Binding OpenScriptEditorCommand}"/>
+           <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.loadScripts]}" Command="{Binding LoadScriptsCommand}"/>
+           <Separator/>
+           <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.ignoreList]}"/>
+           <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.aliases]}"/>
+         </MenuItem>
+    </Menu>
+
+    <!-- Toolbar -->
+    <DockPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="4" Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
+      <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[button.connect]}" Command="{Binding ConnectAllCommand}" Margin="2,0" Padding="8,3"/>
+      <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[button.disconnect]}" Command="{Binding DisconnectAllCommand}" Margin="2,0" Padding="8,3"/>
+      <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.toolsSettings]}" Command="{Binding OpenSettingsCommand}" Margin="2,0" Padding="8,3"/>
+      <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.loadScripts]}" Command="{Binding LoadScriptsCommand}" Margin="2,0" Padding="8,3"/>
+      <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.quit]}" Command="{Binding QuitCommand}" Margin="2,0" Padding="8,3" HorizontalAlignment="Right"/>
+    </DockPanel>
+
+    <!-- Network / channel tree (nested list boxes) -->
+        <Border Grid.Row="2" Grid.Column="0" Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" Margin="2">
+      <DockPanel>
+        <ListBox x:Name="SpecialList" ItemsSource="{Binding SpecialPages}"
+                 SelectionChanged="OnSpecialSelectionChanged" Background="Transparent" DockPanel.Dock="Top">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ChannelViewModel">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <StackPanel.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="{Binding CloseLabel}" Command="{Binding CloseCommand}" IsVisible="{Binding CanClose}"/>
+                  </ContextMenu>
+                </StackPanel.ContextMenu>
+                <TextBlock Text="{Binding DisplayName}" FontWeight="Bold"/>
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <ListBox x:Name="NetworkList" ItemsSource="{Binding Networks}"
+                 SelectionChanged="OnNetworkSelectionChanged" Background="Transparent" DockPanel.Dock="Top">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:NetworkViewModel">
+            <StackPanel Margin="2">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="{Binding Name}" FontWeight="Bold"/>
+                <TextBlock Text="{Binding Status}" Foreground="Gray" FontSize="11"/>
+                <TextBlock Text="{Binding UnreadCount}" Foreground="#ffcc00" FontSize="11"
+                           IsVisible="{Binding UnreadCount, Converter={x:Static views:Converters.IsPositive}}"/>
+              </StackPanel>
+              <ListBox ItemsSource="{Binding Channels}" SelectionChanged="OnChannelSelectionChanged"
+                       Background="Transparent" Margin="10,0,0,4">
+                 <ListBox.ItemTemplate>
+                   <DataTemplate x:DataType="vm:ChannelViewModel">
+                     <StackPanel Orientation="Horizontal" Spacing="4">
+                       <StackPanel.ContextMenu>
+                         <ContextMenu>
+                           <MenuItem Header="{Binding CloseLabel}"
+                                     Command="{Binding CloseCommand}"
+                                     IsVisible="{Binding CanClose}"/>
+                         </ContextMenu>
+                       </StackPanel.ContextMenu>
+                       <TextBlock Text="{Binding DisplayName}"/>
+                       <TextBlock Text="{Binding UnreadCount}" Foreground="#ffcc00" FontSize="11"
+                                  IsVisible="{Binding UnreadCount, Converter={x:Static views:Converters.IsPositive}}"/>
+                     </StackPanel>
+                   </DataTemplate>
+                 </ListBox.ItemTemplate>
+              </ListBox>
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      </DockPanel>
+    </Border>
+
+    <!-- Messages / pages -->
+    <Grid Grid.Row="2" Grid.Column="1" RowDefinitions="Auto,*" Margin="2">
+      <Grid Grid.Row="0" Grid.RowSpan="2" IsVisible="{Binding ShowWelcomeView, Converter={x:Static views:Converters.InverseBool}}">
+      <!-- Channel content -->
+      <Grid Grid.Row="0" Grid.RowSpan="2" RowDefinitions="Auto,*,Auto,Auto" IsVisible="{Binding IsChannelPage}">
+        <Border Grid.Row="0" Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" Padding="8,5">
+          <Border.IsVisible>
+            <MultiBinding Converter="{x:Static views:Converters.TopicBarVisible}">
+              <Binding Path="ShowTopicBar"/>
+              <Binding Path="ActiveChannel.Topic"/>
+            </MultiBinding>
+          </Border.IsVisible>
+          <StackPanel Spacing="2">
+            <views:IrcTextBlock SourceText="{Binding ActiveChannel.Topic}" TextWrapping="Wrap" Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" FontSize="12" Background="Transparent" Cursor="IBeam" SelectionBrush="#264f78" SelectionForegroundBrush="#ffffff"/>
+            <SelectableTextBlock Text="{Binding ActiveChannel.TopicSetBy, StringFormat='Set by {0}'}" FontSize="10" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                                 IsVisible="{Binding ActiveChannel.TopicSetBy, Converter={x:Static views:Converters.IsNotEmpty}}"/>
+          </StackPanel>
+        </Border>
+
+        <ScrollViewer x:Name="MessageScroll"
+                      Grid.Row="1"
+                      Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+                      HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Auto">
+          <views:IrcChatBox x:Name="ChatBox"
+                            Messages="{Binding ActiveChannel.Messages}"
+                            ShowTimestamp="True"
+                            FontSize="13" FontFamily="Consolas, monospace"
+                            Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" Padding="4,2"
+                            Background="Transparent" Cursor="IBeam"
+                            SelectionBrush="#264f78" SelectionForegroundBrush="#ffffff">
+            <views:IrcChatBox.ContextMenu>
+              <ContextMenu>
+                <MenuItem Header="Copy" Click="OnCopySelectionClick"/>
+                <MenuItem Header="Copy All" Click="OnCopyAllClick"/>
+                <MenuItem Header="Select All" Click="OnSelectAllClick"/>
+              </ContextMenu>
+            </views:IrcChatBox.ContextMenu>
+          </views:IrcChatBox>
+        </ScrollViewer>
+
+        <Border Grid.Row="2" Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" Padding="8,4" MinHeight="0"
+                IsVisible="{Binding TypingIndicator, Converter={x:Static views:Converters.IsNotEmpty}}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="{Binding TypingIndicator}" Foreground="#aaa" FontSize="13" FontStyle="Italic"
+                       VerticalAlignment="Center"/>
+            <TextBlock Text="•••" Foreground="#888" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"
+                       Classes="animated-dots"/>
+          </StackPanel>
+        </Border>
+
+        <TextBox x:Name="InputBox" Grid.Row="3" Margin="4"
+                 Watermark="{Binding Source={x:Static ui:Tr.Instance}, Path=[input.placeholder]}"
+                 KeyDown="OnInputKeyDown"
+                 Text="{Binding InputText, Mode=TwoWay}"
+                 IsVisible="{Binding ActiveChannel.Network.IsConnected, FallbackValue=False}"/>
+      </Grid>
+
+      <!-- Channel list page (shown in the tree view after /LIST) -->
+      <Grid Grid.Row="0" Grid.RowSpan="2" IsVisible="{Binding IsListPage}">
+        <Grid RowDefinitions="Auto,*">
+          <DockPanel Grid.Row="0" Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" Margin="0,0,0,2">
+            <Button Content="x" DockPanel.Dock="Right" Margin="2" Padding="8,2"
+                    Command="{Binding CloseListPageCommand}"/>
+            <TextBlock Text="{Binding ActiveChannel.Network.Name, StringFormat='Channel List — {0}'}"
+                        FontWeight="Bold" VerticalAlignment="Center" Margin="6,2"/>
+          </DockPanel>
+          <views:ChannelListView Grid.Row="1" DataContext="{Binding ActiveChannel.ListViewModel}"/>
+        </Grid>
+      </Grid>
+      </Grid>
+
+      <views:WelcomeView Grid.Row="0" Grid.RowSpan="2" IsVisible="{Binding ShowWelcomeView}"/>
+    </Grid>
+
+    <!-- Nick list -->
+    <Border Grid.Row="2" Grid.Column="2" Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" Margin="2"
+            IsVisible="{Binding ActiveChannel.ShowNickListForChannel}">
+      <Grid RowDefinitions="Auto,*">
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="6,3" Spacing="4">
+          <TextBlock Text="{Binding ActiveChannel.Name}" FontWeight="Bold" Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
+          <TextBlock Text="{Binding ActiveChannel.UserCount, StringFormat='({0})'}" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
+        </StackPanel>
+        <ListBox Grid.Row="1" Background="Transparent" ItemsSource="{Binding ActiveChannel.Nicks}" Padding="0">
+          <ListBox.ItemContainerTheme>
+            <ControlTheme TargetType="ListBoxItem">
+              <Setter Property="Padding" Value="0"/>
+              <Setter Property="MinHeight" Value="0"/>
+            </ControlTheme>
+          </ListBox.ItemContainerTheme>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:NickViewModel">
+              <TextBlock Text="{Binding DisplayName}"
+                         Foreground="{Binding IsAway, Converter={x:Static views:Converters.AwayForeground}}"
+                         FontStyle="{Binding IsAway, Converter={x:Static views:Converters.AwayStyle}}"
+                         ToolTip.Tip="{Binding HoverInfo}">
+                <TextBlock.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[nicklist.contextQuery]}"
+                              Tag="query" Click="OnNickContextMenuClick"
+                              IsVisible="{Binding IsSelf, Converter={x:Static views:Converters.InverseBool}}"/>
+                    <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[nicklist.contextWhois]}"
+                              Tag="whois" Click="OnNickContextMenuClick"/>
+                    <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[nicklist.contextCopy]}"
+                              Tag="copy" Click="OnNickContextMenuClick"/>
+                    <Separator/>
+                    <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[nicklist.contextOp]}"
+                              Tag="op" Click="OnNickContextMenuClick" IsVisible="{Binding CanOp}"/>
+                    <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[nicklist.contextDeop]}"
+                              Tag="deop" Click="OnNickContextMenuClick" IsVisible="{Binding CanDeop}"/>
+                    <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[nicklist.contextVoice]}"
+                              Tag="voice" Click="OnNickContextMenuClick" IsVisible="{Binding CanVoice}"/>
+                    <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[nicklist.contextDevoice]}"
+                              Tag="devoice" Click="OnNickContextMenuClick" IsVisible="{Binding CanDevoice}"/>
+                    <Separator/>
+                    <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[nicklist.contextKick]}"
+                              Tag="kick" Click="OnNickContextMenuClick" IsVisible="{Binding CanKick}"/>
+                    <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[nicklist.contextBan]}"
+                              Tag="ban" Click="OnNickContextMenuClick" IsVisible="{Binding CanBan}"/>
+                    <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[nicklist.contextIgnore]}"
+                              Tag="ignore" Click="OnNickContextMenuClick"
+                              IsVisible="{Binding IsSelf, Converter={x:Static views:Converters.InverseBool}}"/>
+                  </ContextMenu>
+                </TextBlock.ContextMenu>
+              </TextBlock>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+    </Border>
+
+    <!-- Status bar -->
+    <Border Grid.Row="3" Grid.ColumnSpan="3" Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+            IsVisible="{Binding ShowStatusBar}">
+      <SelectableTextBlock Text="{Binding StatusText}" Margin="6,3" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
+    </Border>
+  </Grid>
+</Window>

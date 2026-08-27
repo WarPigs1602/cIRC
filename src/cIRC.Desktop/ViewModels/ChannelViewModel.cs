@@ -1,0 +1,193 @@
+using System.Collections.ObjectModel;
+using Avalonia.Media;
+using CIrc.Core.Localization;
+using CIrc.Desktop.Models;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace CIrc.Desktop.ViewModels;
+
+public enum ChannelKind
+{
+    Server,
+    Channel,
+    Query,
+    List,
+    About,
+}
+
+public sealed partial class NickViewModel : ObservableObject
+{
+    /// <summary>The channel this nick belongs to, used to resolve the network and client for actions.</summary>
+    public ChannelViewModel? Owner { get; set; }
+
+    [ObservableProperty]
+    private string _nick = string.Empty;
+
+    [ObservableProperty]
+    private string _displayName = string.Empty;
+
+    [ObservableProperty]
+    private int _rank;
+
+    [ObservableProperty]
+    private bool _isAway;
+
+    partial void OnIsAwayChanged(bool value) => OnPropertyChanged(nameof(HoverInfo));
+
+    [ObservableProperty]
+    private string? _awayMessage;
+
+    partial void OnAwayMessageChanged(string? value) => OnPropertyChanged(nameof(HoverInfo));
+
+    [ObservableProperty]
+    private bool _isSelf;
+
+    [ObservableProperty]
+    private string? _account;
+
+    partial void OnAccountChanged(string? value) => OnPropertyChanged(nameof(HoverInfo));
+
+    [ObservableProperty]
+    private string _prefixSymbols = string.Empty;
+
+    partial void OnPrefixSymbolsChanged(string value) => OnPropertyChanged(nameof(HoverInfo));
+
+    [ObservableProperty]
+    private bool _isOperator;
+
+    [ObservableProperty]
+    private bool _isHalfOperator;
+
+    [ObservableProperty]
+    private bool _isVoiced;
+
+    /// <summary>Viewer may grant op to this nick (viewer outranks it and may set +o).</summary>
+    [ObservableProperty]
+    private bool _canOp;
+
+    /// <summary>Viewer may remove op from this nick.</summary>
+    [ObservableProperty]
+    private bool _canDeop;
+
+    /// <summary>Viewer may grant voice to this nick.</summary>
+    [ObservableProperty]
+    private bool _canVoice;
+
+    /// <summary>Viewer may remove voice from this nick.</summary>
+    [ObservableProperty]
+    private bool _canDevoice;
+
+    /// <summary>Viewer may kick this nick.</summary>
+    [ObservableProperty]
+    private bool _canKick;
+
+    /// <summary>Viewer may ban this nick.</summary>
+    [ObservableProperty]
+    private bool _canBan;
+
+    /// <summary>
+    /// Multi-line hover text. Surfaces away status (when the user is away) plus account and
+    /// channel modes. Returns <c>null</c> when there is nothing worth showing.
+    /// </summary>
+    public string? HoverInfo
+    {
+        get
+        {
+            var lines = new List<string> { DisplayName };
+
+            if (!string.IsNullOrEmpty(Account))
+            {
+                lines.Add($"Account: {Account}");
+            }
+
+            if (IsAway)
+            {
+                lines.Add(string.IsNullOrEmpty(AwayMessage)
+                    ? "Away"
+                    : $"Away: {AwayMessage}");
+            }
+
+            if (!string.IsNullOrEmpty(PrefixSymbols))
+            {
+                lines.Add($"Modes: {PrefixSymbols}");
+            }
+
+            return lines.Count > 1 ? string.Join("\n", lines) : null;
+        }
+    }
+}
+
+public sealed partial class ChannelViewModel : ObservableObject
+{
+    private readonly MainViewModel _owner;
+
+    public ChannelViewModel(MainViewModel owner, NetworkViewModel network, string name, ChannelKind kind)
+    {
+        _owner = owner;
+        Network = network;
+        Name = name;
+        Kind = kind;
+        _owner.Localizer.LanguageChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(DisplayName));
+            OnPropertyChanged(nameof(CloseLabel));
+        };
+    }
+
+    public NetworkViewModel Network { get; }
+
+    /// <summary>The owning <see cref="MainViewModel"/>, used by nested nick controls to reach commands.</summary>
+    public MainViewModel Main => _owner;
+
+    public string Name { get; }
+
+    public ChannelKind Kind { get; }
+
+    public string DisplayName => Kind == ChannelKind.Server ? _owner.Localizer.Get("app.statusWindow") :
+        Kind == ChannelKind.About ? _owner.Localizer.Get("menu.helpAbout") : Name;
+
+    [ObservableProperty]
+    private string? _topic;
+
+    [ObservableProperty]
+    private bool _isJoined;
+
+    [ObservableProperty]
+    private int _userCount;
+
+    [ObservableProperty]
+    private bool _isActive;
+
+    [ObservableProperty]
+    private int _unreadCount;
+
+    public ObservableCollection<MessageLine> Messages { get; } = new();
+
+    public ObservableCollection<NickViewModel> Nicks { get; } = new();
+
+    [ObservableProperty]
+    private string? _topicSetBy;
+
+    public bool ShowNickListForChannel => Kind == ChannelKind.Channel;
+
+    [ObservableProperty]
+    private ChannelListViewModel? _listViewModel;
+
+    public bool IsChannelList => Kind == ChannelKind.List;
+
+    public bool CanClose => Kind is not (ChannelKind.Server or ChannelKind.About);
+
+    public string CloseLabel => Kind == ChannelKind.Channel ? _owner.Localizer.Get("tab.part") : _owner.Localizer.Get("button.close");
+
+    private void OnPropertyChanged(string propertyName) =>
+        OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(propertyName));
+
+    [RelayCommand]
+    private void Close() => _owner.CloseChannel(this);
+
+    public void MarkRead()
+    {
+        UnreadCount = 0;
+    }
+}

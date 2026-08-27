@@ -1,0 +1,331 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:CIrc.Desktop.ViewModels"
+        xmlns:views="clr-namespace:CIrc.Desktop.Views"
+        xmlns:ui="clr-namespace:CIrc.Desktop.Views"
+        x:Class="CIrc.Desktop.Views.NetworkEditorWindow"
+        x:DataType="vm:NetworkEditorViewModel"
+        Title="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkEditTitle]}"
+        Width="800" Height="580"
+        Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
+        WindowStartupLocation="CenterOwner">
+
+  <Window.Styles>
+    <Style Selector="TextBlock.SectionHeader">
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="Margin" Value="0,0,0,8"/>
+    </Style>
+    <Style Selector="TextBlock.Label">
+      <Setter Property="Width" Value="110"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="StackPanel.Field">
+      <Setter Property="Orientation" Value="Horizontal"/>
+      <Setter Property="Spacing" Value="10"/>
+      <Setter Property="Margin" Value="0,3"/>
+    </Style>
+  </Window.Styles>
+
+  <Grid RowDefinitions="*,Auto" Margin="12">
+    <Grid Grid.Row="0" ColumnDefinitions="180,*">
+      <!-- Navigation -->
+      <Border Grid.Column="0" Margin="0,0,10,0"
+              Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+              BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+              BorderThickness="1" CornerRadius="6">
+        <TreeView x:Name="SectionTree" Margin="4" SelectionChanged="OnSectionChanged"
+                  SelectionMode="Single">
+          <TreeViewItem x:Name="NodeGeneral" Tag="General" IsExpanded="True"
+                        Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkGeneral]}"/>
+          <TreeViewItem x:Name="NodeIdentity" Tag="Identity" IsExpanded="True"
+                        Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkIdentity]}"/>
+          <TreeViewItem x:Name="NodeServers" Tag="Servers" IsExpanded="True"
+                        Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkServers]}"/>
+          <TreeViewItem x:Name="NodeChannels" Tag="Channels" IsExpanded="True"
+                        Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkChannels]}"/>
+          <TreeViewItem x:Name="NodeSasl" Tag="Sasl" IsExpanded="True"
+                        Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkSasl]}"/>
+          <TreeViewItem x:Name="NodeConnection" Tag="Connection" IsExpanded="True"
+                        Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkConnection]}"/>
+          <TreeViewItem x:Name="NodeOnConnect" Tag="OnConnect" IsExpanded="True"
+                        Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkOnConnect]}"/>
+          <TreeViewItem x:Name="NodeProxy" Tag="Proxy" IsExpanded="True"
+                        Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkProxy]}"/>
+        </TreeView>
+      </Border>
+
+      <!-- Content -->
+      <ScrollViewer Grid.Column="1" Margin="6,0,0,0">
+        <Grid>
+          <!-- ==================== General ==================== -->
+          <StackPanel x:Name="GeneralPanel" IsVisible="False" Spacing="8" Margin="4">
+            <TextBlock Classes="SectionHeader"
+                       Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkGeneral]}"/>
+            <StackPanel Classes="Field">
+              <TextBlock Classes="Label" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkName]}"/>
+              <TextBox Text="{Binding Name}" Width="260"/>
+            </StackPanel>
+            <StackPanel Classes="Field" Spacing="20">
+              <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkEnabled]}"
+                        IsChecked="{Binding Enabled}"/>
+              <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkAutoConnect]}"
+                        IsChecked="{Binding AutoConnect}"/>
+            </StackPanel>
+          </StackPanel>
+
+          <!-- ==================== Identity ==================== -->
+          <StackPanel x:Name="IdentityPanel" IsVisible="False" Spacing="8" Margin="4">
+            <TextBlock Classes="SectionHeader"
+                       Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkIdentity]}"/>
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkIdentityDescription]}"
+                       TextWrapping="Wrap" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+                       Margin="0,0,0,4"/>
+
+            <StackPanel Classes="Field">
+              <TextBlock Classes="Label" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.nickname]}"/>
+              <TextBox Text="{Binding Network.Nickname}" Width="200"
+                       Watermark="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.globalFallback]}"/>
+            </StackPanel>
+            <StackPanel Classes="Field">
+              <TextBlock Classes="Label" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.alternateNicknames]}"/>
+              <TextBox Text="{Binding Network.AlternateNicknamesText}" Width="340" Watermark="Comma-separated"/>
+            </StackPanel>
+            <StackPanel Classes="Field">
+              <TextBlock Classes="Label" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.username]}"/>
+              <TextBox Text="{Binding Network.UserName}" Width="160"/>
+              <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.realName]}" Width="70" VerticalAlignment="Center"/>
+              <TextBox Text="{Binding Network.RealName}" Width="180"/>
+            </StackPanel>
+            <StackPanel Classes="Field">
+              <TextBlock Classes="Label" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverPassword]}"/>
+              <TextBox Text="{Binding Network.ServerPassword}" Width="160" PasswordChar="*"/>
+              <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.quitMessage]}" Width="80" VerticalAlignment="Center"/>
+              <TextBox Text="{Binding Network.QuitMessage}" Width="160"/>
+            </StackPanel>
+            <StackPanel Classes="Field">
+              <TextBlock Classes="Label" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.userModes]}"/>
+              <TextBox Text="{Binding Network.UserModes}" Width="100" Watermark="+i"/>
+              <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.encoding]}" Width="60" VerticalAlignment="Center"/>
+              <TextBox Text="{Binding Network.Encoding}" Width="90"/>
+            </StackPanel>
+            <StackPanel Classes="Field">
+              <TextBlock Classes="Label" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.fallbackEncoding]}"/>
+              <TextBox Text="{Binding Network.FallbackEncoding}" Width="90"/>
+            </StackPanel>
+          </StackPanel>
+
+          <!-- ==================== Servers ==================== -->
+          <StackPanel x:Name="ServersPanel" IsVisible="False" Spacing="8" Margin="4">
+            <TextBlock Classes="SectionHeader"
+                       Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkServers]}"/>
+
+            <StackPanel Spacing="6">
+              <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serversList]}" FontSize="12" Opacity="0.7"/>
+              <ListBox ItemsSource="{Binding Servers}" Height="220">
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <Grid ColumnDefinitions="*,50,28,28" ColumnSpacing="6">
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Host}"/>
+                        <TextBlock Text="{Binding Port}" FontSize="11" Opacity="0.5"/>
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" Text="TLS" Foreground="#4caf50" FontSize="11"
+                                 VerticalAlignment="Center" HorizontalAlignment="Center"
+                                 IsVisible="{Binding UseTls}"/>
+                      <CheckBox Grid.Column="2" IsChecked="{Binding Enabled}" IsHitTestVisible="False"
+                                VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                      <Button Grid.Column="3" Content="…" Click="OnEditServerClick" Tag="{Binding}"
+                              Width="26" Height="26" Padding="0" FontSize="14"
+                              VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <Button Content="+" Command="{Binding AddServerCommand}" Width="32" Height="28" Padding="0"/>
+                <Button Content="−" Command="{Binding RemoveServerCommand}" Width="32" Height="28" Padding="0"/>
+                <Button Content="↑" Command="{Binding MoveServerUpCommand}" Width="32" Height="28" Padding="0"/>
+                <Button Content="↓" Command="{Binding MoveServerDownCommand}" Width="32" Height="28" Padding="0"/>
+              </StackPanel>
+            </StackPanel>
+          </StackPanel>
+
+          <!-- ==================== Channels ==================== -->
+          <StackPanel x:Name="ChannelsPanel" IsVisible="False" Spacing="8" Margin="4">
+            <TextBlock Classes="SectionHeader"
+                       Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkChannels]}"/>
+
+            <StackPanel Spacing="6">
+              <ListBox ItemsSource="{Binding Channels}" Height="220">
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <Grid ColumnDefinitions="*,50,28" ColumnSpacing="6">
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}"/>
+                        <TextBlock Text="{Binding Key, StringFormat='key: {0}'}" FontSize="11" Opacity="0.5"
+                                   IsVisible="{Binding Key, Converter={x:Static views:Converters.IsNotEmpty}}"/>
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" Text="auto" Foreground="#9ccc65" FontSize="11"
+                                 VerticalAlignment="Center" HorizontalAlignment="Center"
+                                 IsVisible="{Binding AutoJoin}"/>
+                      <Button Grid.Column="2" Content="…" Click="OnEditChannelClick" Tag="{Binding}"
+                              Width="26" Height="26" Padding="0" FontSize="14"
+                              VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <Button Content="+" Command="{Binding AddChannelCommand}" Width="32" Height="28" Padding="0"/>
+                <Button Content="−" Command="{Binding RemoveChannelCommand}" Width="32" Height="28" Padding="0"/>
+                <Button Content="↑" Command="{Binding MoveChannelUpCommand}" Width="32" Height="28" Padding="0"/>
+                <Button Content="↓" Command="{Binding MoveChannelDownCommand}" Width="32" Height="28" Padding="0"/>
+              </StackPanel>
+            </StackPanel>
+          </StackPanel>
+
+          <!-- ==================== SASL ==================== -->
+          <StackPanel x:Name="SaslPanel" IsVisible="False" Spacing="8" Margin="4">
+            <TextBlock Classes="SectionHeader"
+                       Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkSasl]}"/>
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.saslDescription]}"
+                       TextWrapping="Wrap" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
+
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.saslEnabled]}"
+                      IsChecked="{Binding Sasl.Enabled}"/>
+
+            <StackPanel Classes="Field">
+              <TextBlock Classes="Label" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.saslMechanisms]}"/>
+              <TextBox Text="{Binding Sasl.MechanismsText}" Width="280" Watermark="PLAIN, EXTERNAL"/>
+            </StackPanel>
+            <StackPanel Classes="Field">
+              <TextBlock Classes="Label" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.saslUsername]}"/>
+              <TextBox Text="{Binding Sasl.Username}" Width="180"/>
+              <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.saslPassword]}" Width="60" VerticalAlignment="Center"/>
+              <TextBox Text="{Binding Sasl.Password}" Width="180" PasswordChar="*"/>
+            </StackPanel>
+            <StackPanel Classes="Field">
+              <TextBlock Classes="Label" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.saslAuthzId]}"/>
+              <TextBox Text="{Binding Sasl.AuthorizationId}" Width="180"/>
+            </StackPanel>
+
+            <Separator Margin="0,4"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.saslCertificate]}" FontWeight="SemiBold" FontSize="13"/>
+            <StackPanel Classes="Field">
+              <TextBlock Classes="Label" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.saslCertPath]}"/>
+              <TextBox Text="{Binding Sasl.CertificatePath}" Width="280"/>
+            </StackPanel>
+            <StackPanel Classes="Field">
+              <TextBlock Classes="Label" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.saslKeyPath]}"/>
+              <TextBox Text="{Binding Sasl.CertificateKeyPath}" Width="280"/>
+            </StackPanel>
+            <StackPanel Classes="Field">
+              <TextBlock Classes="Label" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.saslCertPassword]}"/>
+              <TextBox Text="{Binding Sasl.CertificatePassword}" Width="180" PasswordChar="*"/>
+            </StackPanel>
+          </StackPanel>
+
+          <!-- ==================== Connection ==================== -->
+          <StackPanel x:Name="ConnectionPanel" IsVisible="False" Spacing="8" Margin="4">
+            <TextBlock Classes="SectionHeader"
+                       Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkConnection]}"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.timeouts]}" FontWeight="SemiBold" FontSize="13"/>
+            <StackPanel Classes="Field">
+              <TextBlock Classes="Label" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.pingInterval]}"/>
+              <NumericUpDown Value="{Binding Network.PingIntervalSeconds}" Minimum="10" Maximum="600" Width="110"/>
+              <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.pingTimeout]}" Width="100" VerticalAlignment="Center"/>
+              <NumericUpDown Value="{Binding Network.PingTimeoutSeconds}" Minimum="10" Maximum="600" Width="110"/>
+            </StackPanel>
+            <StackPanel Classes="Field">
+              <TextBlock Classes="Label" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.connectTimeout]}"/>
+              <NumericUpDown Value="{Binding Network.ConnectTimeoutSeconds}" Minimum="5" Maximum="120" Width="110"/>
+            </StackPanel>
+
+            <Separator Margin="0,4"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.protocolOptions]}" FontWeight="SemiBold" FontSize="13"/>
+            <StackPanel Classes="Field">
+              <TextBlock Classes="Label" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.chatHistoryLimit]}"/>
+              <NumericUpDown Value="{Binding Network.ChatHistoryLimit}" Minimum="0" Maximum="1000" Width="110"/>
+              <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.chatHistoryOff]}" Opacity="0.5" VerticalAlignment="Center"/>
+            </StackPanel>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.requestWhoOnJoin]}"
+                      IsChecked="{Binding Network.RequestWhoOnJoin}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.useWhoX]}"
+                      IsChecked="{Binding Network.UseWhoX}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.useMonitor]}"
+                      IsChecked="{Binding Network.UseMonitor}"/>
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.autoRejoinOnKick]}"
+                      IsChecked="{Binding Network.AutoRejoinOnKick}"/>
+          </StackPanel>
+
+          <!-- ==================== On Connect ==================== -->
+          <StackPanel x:Name="OnConnectPanel" IsVisible="False" Spacing="8" Margin="4">
+            <TextBlock Classes="SectionHeader"
+                       Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkOnConnect]}"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.performCommands]}" FontWeight="SemiBold" FontSize="13"/>
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.performCommandsDescription]}"
+                       TextWrapping="Wrap" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
+            <TextBox Text="{Binding Network.PerformCommandsText}" AcceptsReturn="True" Height="70" Width="380"
+                     HorizontalAlignment="Left"/>
+
+            <Separator Margin="0,4"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.monitorNicks]}" FontWeight="SemiBold" FontSize="13"/>
+            <TextBox Text="{Binding Network.MonitorNicksText}" Width="380" Watermark="Comma-separated" HorizontalAlignment="Left"/>
+
+            <Separator Margin="0,4"/>
+
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.capabilities]}" FontWeight="SemiBold" FontSize="13"/>
+            <StackPanel Classes="Field">
+              <TextBlock Classes="Label" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.extraCapabilities]}"/>
+              <TextBox Text="{Binding Network.AdditionalCapabilitiesText}" Width="340" Watermark="Comma-separated"/>
+            </StackPanel>
+            <StackPanel Classes="Field">
+              <TextBlock Classes="Label" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.disabledCapabilities]}"/>
+              <TextBox Text="{Binding Network.DisabledCapabilitiesText}" Width="340" Watermark="Comma-separated"/>
+            </StackPanel>
+          </StackPanel>
+
+          <!-- ==================== Proxy ==================== -->
+          <StackPanel x:Name="ProxyContentPanel" IsVisible="False" Spacing="8" Margin="4">
+            <TextBlock Classes="SectionHeader"
+                       Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkProxy]}"/>
+            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.proxyDescription]}"
+                       TextWrapping="Wrap" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
+
+            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.useProxy]}"
+                      IsChecked="{Binding ProxyEnabled}" Checked="OnProxyChecked" Unchecked="OnProxyUnchecked"/>
+
+            <StackPanel Spacing="6" IsVisible="{Binding ProxyEnabled}">
+              <StackPanel Classes="Field">
+                <TextBlock Classes="Label" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.proxyType]}"/>
+                <ComboBox x:Name="ProxyTypeBox" SelectedItem="{Binding Proxy.Kind}" Width="120"/>
+                <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverHost]}" Width="35" VerticalAlignment="Center"/>
+                <TextBox Text="{Binding Proxy.Host}" Width="160"/>
+                <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverPort]}" Width="35" VerticalAlignment="Center"/>
+                <NumericUpDown Value="{Binding Proxy.Port}" Minimum="1" Maximum="65535" Width="120"/>
+              </StackPanel>
+              <StackPanel Classes="Field">
+                <TextBlock Classes="Label" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.saslUsername]}"/>
+                <TextBox Text="{Binding Proxy.Username}" Width="160"/>
+                <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.saslPassword]}" Width="60" VerticalAlignment="Center"/>
+                <TextBox Text="{Binding Proxy.Password}" Width="160" PasswordChar="*"/>
+              </StackPanel>
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+      </ScrollViewer>
+    </Grid>
+
+    <!-- Buttons -->
+    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0" Spacing="8">
+      <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[button.ok]}" Click="OnOkClick" Padding="18,5"/>
+      <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[button.cancel]}" Click="OnCancelClick" Padding="18,5"/>
+    </StackPanel>
+  </Grid>
+</Window>

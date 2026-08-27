@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:vm="clr-namespace:CIrc.Desktop.ViewModels"
+              xmlns:views="clr-namespace:CIrc.Desktop.Views"
+              x:Class="CIrc.Desktop.Views.ChannelListView"
+              x:CompileBindings="False">
+  <DockPanel Margin="8">
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+      <TextBox Watermark="Search channels…" Text="{Binding SearchText}" Width="280"/>
+      <TextBlock Text="{Binding TotalCount, StringFormat='{}{0} channels'}" VerticalAlignment="Center"/>
+      <TextBlock Text="Loading…" IsVisible="{Binding IsLoading}" VerticalAlignment="Center"/>
+      <Button Content="Join" HorizontalAlignment="Right"
+              Command="{Binding JoinCommand}" CommandParameter="{Binding SelectedEntry}"/>
+    </StackPanel>
+
+    <ListBox x:Name="ChannelList" ItemsSource="{Binding Entries}"
+             SelectedItem="{Binding SelectedEntry, Mode=TwoWay}">
+      <ListBox.ItemTemplate>
+        <DataTemplate>
+          <Grid ColumnDefinitions="200,60,*">
+            <TextBlock Grid.Column="0" Text="{Binding Channel}" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Grid.Column="1" Text="{Binding UserCount}"/>
+            <views:IrcTextBlock Grid.Column="2"
+                                SourceText="{Binding Topic}"
+                                TextWrapping="NoWrap"
+                                TextTrimming="CharacterEllipsis"/>
+          </Grid>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</UserControl>

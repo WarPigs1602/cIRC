@@ -1,0 +1,13 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>CIrc.Core</RootNamespace>
+    <AssemblyName>cIRC.Core</AssemblyName>
+    <Description>UI independent IRC protocol core with full IRCv3.2 support, SASL, scripting and i18n infrastructure.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Localization\Resources\*.json" />
+  </ItemGroup>
+
+</Project>

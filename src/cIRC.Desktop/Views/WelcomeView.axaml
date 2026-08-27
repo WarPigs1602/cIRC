@@ -1,0 +1,82 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:CIrc.Desktop.Views"
+             x:Class="CIrc.Desktop.Views.WelcomeView"
+             x:CompileBindings="False"
+             Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
+
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel MaxWidth="720" Margin="32,40" HorizontalAlignment="Center" Spacing="18">
+
+      <StackPanel HorizontalAlignment="Center" Spacing="10">
+        <Image Source="{x:Static ui:AppLogo.Image}" Width="104" Height="104" />
+        <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[welcome.title]}"
+                   FontSize="38" FontWeight="Bold" HorizontalAlignment="Center"
+                   Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[welcome.tagline]}"
+                   FontSize="15" HorizontalAlignment="Center" Opacity="0.8"
+                   Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+      </StackPanel>
+
+      <Border Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
+              CornerRadius="8" Padding="20" BorderThickness="1"
+              BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+        <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[welcome.intro]}"
+                   FontSize="14" TextWrapping="Wrap"
+                   Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+      </Border>
+
+      <StackPanel Spacing="8">
+        <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[welcome.gettingStarted]}"
+                   FontSize="16" FontWeight="Bold"
+                   Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[welcome.step1]}"
+                   FontSize="14" TextWrapping="Wrap" Margin="14,0,0,0"
+                   Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[welcome.step2]}"
+                   FontSize="14" TextWrapping="Wrap" Margin="14,0,0,0"
+                   Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[welcome.step3]}"
+                   FontSize="14" TextWrapping="Wrap" Margin="14,0,0,0"
+                   Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+      </StackPanel>
+
+      <StackPanel Spacing="8">
+        <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[welcome.features]}"
+                   FontSize="16" FontWeight="Bold"
+                   Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[welcome.feature1]}"
+                   FontSize="14" TextWrapping="Wrap" Margin="14,0,0,0"
+                   Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[welcome.feature2]}"
+                   FontSize="14" TextWrapping="Wrap" Margin="14,0,0,0"
+                   Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[welcome.feature3]}"
+                   FontSize="14" TextWrapping="Wrap" Margin="14,0,0,0"
+                   Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[welcome.feature4]}"
+                   FontSize="14" TextWrapping="Wrap" Margin="14,0,0,0"
+                   Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+      </StackPanel>
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="12" Margin="4,8,4,4">
+        <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[welcome.connectAll]}"
+                Command="{Binding ConnectAllCommand}" Padding="18,8" FontSize="14" />
+        <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.toolsSettings]}"
+                Command="{Binding OpenSettingsCommand}" Padding="18,8" FontSize="14" />
+        <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[welcome.dismiss]}"
+                Command="{Binding DismissWelcomeCommand}" Padding="18,8" FontSize="14" />
+      </StackPanel>
+
+      <StackPanel HorizontalAlignment="Center" Spacing="4" Margin="0,6,0,0">
+        <TextBlock x:Name="VersionText" FontSize="12" Opacity="0.7" HorizontalAlignment="Center"
+                    Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.aboutLicense]}"
+                    FontSize="11" Opacity="0.7" TextWrapping="Wrap" TextAlignment="Center"
+                    MaxWidth="520" HorizontalAlignment="Center"
+                    Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+      </StackPanel>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

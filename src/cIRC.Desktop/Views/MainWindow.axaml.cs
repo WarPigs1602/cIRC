@@ -1,0 +1,622 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using CIrc.Core.Configuration;
+using CIrc.Core.Formatting;
+using CIrc.Desktop.Models;
+using CIrc.Desktop.ViewModels;
+using System.Collections.Generic;
+using System.ComponentModel;
+
+namespace CIrc.Desktop.Views;
+
+public partial class MainWindow : Window
+{
+    public MainWindow()
+    {
+        InitializeComponent();
+        DataContextChanged += OnDataContextChanged;
+        KeyDown += OnWindowKeyDown;
+        GotFocus += OnWindowGotFocus;
+        Opened += OnWindowOpened;
+        Closing += OnWindowClosing;
+        PositionChanged += OnPositionChanged;
+        Resized += OnResized;
+    }
+
+    private WindowConfiguration? WindowConfig => ViewModel?.Hub.Configuration.Window;
+
+    private void OnWindowOpened(object? sender, EventArgs e)
+    {
+        var config = WindowConfig;
+        if (config is null)
+        {
+            return;
+        }
+
+        // Restore size first, then position, then state — order matters so the
+        // maximised/full-screen state applies to the restored bounds.
+        if (config.Width > 0 && config.Height > 0)
+        {
+            Width = config.Width;
+            Height = config.Height;
+        }
+
+        Position = ClampToScreen((int)config.X, (int)config.Y);
+
+        if (config.IsFullScreen)
+        {
+            WindowState = WindowState.FullScreen;
+        }
+        else if (config.IsMaximized)
+        {
+            WindowState = WindowState.Maximized;
+        }
+    }
+
+    // Keep the window on-screen: if the saved position falls outside every monitor,
+    // fall back to the default top-left so a disconnected monitor can't hide the window.
+    private PixelPoint ClampToScreen(int x, int y)
+    {
+        var point = new PixelPoint(x, y);
+        foreach (var screen in Screens.All)
+        {
+            var bounds = screen.Bounds;
+            if (point.X >= bounds.X && point.X < bounds.X + bounds.Width &&
+                point.Y >= bounds.Y && point.Y < bounds.Y + bounds.Height)
+            {
+                return point;
+            }
+        }
+
+        return new PixelPoint(100, 100);
+    }
+
+    private void OnWindowClosing(object? sender, CancelEventArgs e)
+    {
+        SaveWindowState();
+        ViewModel?.Hub.ConfigManager.Save();
+    }
+
+    private void OnPositionChanged(object? sender, PixelPointEventArgs e)
+    {
+        var config = WindowConfig;
+        if (config is null || WindowState != WindowState.Normal)
+        {
+            return;
+        }
+
+        config.X = Position.X;
+        config.Y = Position.Y;
+    }
+
+    private void OnResized(object? sender, WindowResizedEventArgs e)
+    {
+        var config = WindowConfig;
+        if (config is null || WindowState != WindowState.Normal)
+        {
+            return;
+        }
+
+        config.Width = Width;
+        config.Height = Height;
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == WindowStateProperty)
+        {
+            var config = WindowConfig;
+            if (config is not null)
+            {
+                config.IsMaximized = WindowState == WindowState.Maximized;
+                config.IsFullScreen = WindowState == WindowState.FullScreen;
+            }
+        }
+    }
+
+    private void SaveWindowState()
+    {
+        var config = WindowConfig;
+        if (config is null)
+        {
+            return;
+        }
+
+        // Only persist position/size for the normal (restored) state — otherwise
+        // we would store the maximised/full-screen bounds.
+        if (WindowState == WindowState.Normal)
+        {
+            config.X = Position.X;
+            config.Y = Position.Y;
+            config.Width = Width;
+            config.Height = Height;
+        }
+
+        config.IsMaximized = WindowState == WindowState.Maximized;
+        config.IsFullScreen = WindowState == WindowState.FullScreen;
+    }
+
+    private void OnWindowGotFocus(object? sender, GotFocusEventArgs e)
+    {
+        // Hide the welcome overlay as soon as focus moves to anything outside of it
+        // (e.g. the chat input or the channel tree), so it never blocks interaction.
+        if (ViewModel is { IsWelcome: true } && e.Source is Visual source &&
+            source.FindAncestorOfType<WelcomeView>() is null)
+        {
+            ViewModel.IsWelcome = false;
+        }
+    }
+
+    private void OnWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.A && e.KeyModifiers.HasFlag(KeyModifiers.Control) && IsChatFocused)
+        {
+            ChatBox.SelectAll();
+            e.Handled = true;
+        }
+    }
+
+    private bool IsChatFocused => ChatBox.IsFocused || MessageScroll.IsFocused;
+
+    private async Task CopyAllMessages()
+    {
+        if (ViewModel?.ActiveChannel is { } channel && channel.Messages.Count > 0)
+        {
+            var allText = string.Join(Environment.NewLine,
+                channel.Messages.Select(m => $"[{m.Timestamp.ToLocalTime():HH:mm:ss}] {(m.Sender is not null ? $"<{m.Sender}> " : "")}{m.Text}"));
+            if (this.GetVisualRoot() is TopLevel tl)
+            {
+                await tl.Clipboard!.SetTextAsync(allText);
+            }
+        }
+    }
+
+    private MainViewModel? ViewModel => DataContext as MainViewModel;
+
+    private void OnDataContextChanged(object? sender, EventArgs e)
+    {
+        if (ViewModel is { } vm)
+        {
+            vm.ScrollRequested += (_, _) => ScrollToEnd();
+            vm.ShowSettingsRequested += (_, _) => OpenSettings();
+            vm.ShowScriptEditorRequested += (_, _) => OpenScriptEditor();
+            vm.QuitRequested += (_, _) => Close();
+            vm.PropertyChanged += OnViewModelPropertyChanged;
+        }
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.ActiveChannel))
+        {
+            UpdateChannelSelection();
+        }
+    }
+
+    private void UpdateChannelSelection()
+    {
+        if (ViewModel?.ActiveChannel is not { } activeChannel)
+        {
+            return;
+        }
+
+        // The special (About/Welcome) page lives in its own list box; keep the two
+        // lists' selections in sync so only the active entry is highlighted.
+        if (ViewModel.SpecialPages.Contains(activeChannel))
+        {
+            if (SpecialList.SelectedItem != activeChannel)
+            {
+                SpecialList.SelectedItem = activeChannel;
+            }
+
+            NetworkList.SelectedItem = null;
+            foreach (var network in NetworkList.Items.OfType<NetworkViewModel>())
+            {
+                var channelList = FindChannelListBox(network);
+                if (channelList?.SelectedItem is not null)
+                {
+                    channelList.SelectedItem = null;
+                }
+            }
+
+            return;
+        }
+
+        if (SpecialList.SelectedItem is not null)
+        {
+            SpecialList.SelectedItem = null;
+        }
+
+        foreach (var network in NetworkList.Items.OfType<NetworkViewModel>())
+        {
+            if (network.Channels.Contains(activeChannel))
+            {
+                var channelList = FindChannelListBox(network);
+                if (channelList is not null && channelList.SelectedItem != activeChannel)
+                {
+                    channelList.SelectedItem = activeChannel;
+                    channelList.ScrollIntoView(activeChannel);
+                }
+                break;
+            }
+        }
+    }
+
+    private ListBox? FindChannelListBox(NetworkViewModel network)
+    {
+        foreach (var child in NetworkList.GetVisualChildren())
+        {
+            if (child is ListBox listBox && listBox.ItemsSource == network.Channels)
+            {
+                return listBox;
+            }
+            foreach (var subChild in child.GetVisualChildren())
+            {
+                if (subChild is ListBox listBox2 && listBox2.ItemsSource == network.Channels)
+                {
+                    return listBox2;
+                }
+            }
+        }
+        return null;
+    }
+
+    private void ScrollToEnd()
+    {
+        Dispatcher.UIThread.Post(() => MessageScroll.Offset = new Vector(0, 1e9), DispatcherPriority.Background);
+    }
+
+    private void OnNetworkSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (e.AddedItems.Count > 0 && e.AddedItems[0] is NetworkViewModel network)
+        {
+            ViewModel!.ActiveChannel = network.ServerChannel;
+        }
+    }
+
+    private void OnChannelSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (e.AddedItems.Count > 0 && e.AddedItems[0] is ChannelViewModel channel)
+        {
+            ViewModel!.ActiveChannel = channel;
+        }
+    }
+
+    private void OnSpecialSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (e.AddedItems.Count > 0 && e.AddedItems[0] is ChannelViewModel channel)
+        {
+            ViewModel!.ActiveChannel = channel;
+        }
+    }
+
+    private async void OnCopySelectionClick(object? sender, RoutedEventArgs e)
+    {
+        var selected = ChatBox.SelectedText;
+        if (string.IsNullOrEmpty(selected))
+        {
+            await CopyAllMessages();
+            return;
+        }
+
+        if (this.GetVisualRoot() is TopLevel tl)
+        {
+            await tl.Clipboard!.SetTextAsync(selected);
+        }
+    }
+
+    private async void OnCopyAllClick(object? sender, RoutedEventArgs e)
+    {
+        await CopyAllMessages();
+    }
+
+    private void OnSelectAllClick(object? sender, RoutedEventArgs e)
+    {
+        ChatBox.SelectAll();
+    }
+
+    private async void OnNickContextMenuClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { DataContext: NickViewModel nick } item || ViewModel is null)
+        {
+            return;
+        }
+
+        var tag = item.Tag?.ToString();
+        if (tag == "copy")
+        {
+            if (this.GetVisualRoot() is TopLevel tl)
+            {
+                await tl.Clipboard!.SetTextAsync(nick.Nick);
+            }
+
+            return;
+        }
+
+        NickActions.Execute(ViewModel, nick, tag);
+    }
+
+    private void OnInputKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && ViewModel is { } vm)
+        {
+            vm.SendCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.B && e.KeyModifiers.HasFlag(KeyModifiers.Control) && sender is TextBox tbB)
+        {
+            InsertControlCode(tbB, IrcControlCodes.Bold);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.I && e.KeyModifiers.HasFlag(KeyModifiers.Control) && sender is TextBox tbI)
+        {
+            InsertControlCode(tbI, IrcControlCodes.Italic);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.U && e.KeyModifiers.HasFlag(KeyModifiers.Control) && sender is TextBox tbU)
+        {
+            InsertControlCode(tbU, IrcControlCodes.Underline);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.R && e.KeyModifiers.HasFlag(KeyModifiers.Control) && sender is TextBox tbR)
+        {
+            InsertControlCode(tbR, IrcControlCodes.ReverseColor);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.K && e.KeyModifiers.HasFlag(KeyModifiers.Control) && sender is TextBox tbK)
+        {
+            InsertColorMenu(tbK);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.O && e.KeyModifiers.HasFlag(KeyModifiers.Control) && sender is TextBox tbO)
+        {
+            InsertControlCode(tbO, IrcControlCodes.Reset);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.S && e.KeyModifiers.HasFlag(KeyModifiers.Control) && sender is TextBox tbS)
+        {
+            InsertControlCode(tbS, IrcControlCodes.Strikethrough);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.None && sender is TextBox tbTab)
+        {
+            CompleteNick(tbTab);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Up && e.KeyModifiers == KeyModifiers.None && sender is TextBox tbUp)
+        {
+            if (ViewModel?.NavigateHistoryUp(tbUp.Text ?? string.Empty) is { } previous)
+            {
+                tbUp.Text = previous;
+                tbUp.CaretIndex = previous.Length;
+            }
+
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Down && e.KeyModifiers == KeyModifiers.None && sender is TextBox tbDown)
+        {
+            if (ViewModel?.NavigateHistoryDown() is { } next)
+            {
+                tbDown.Text = next;
+                tbDown.CaretIndex = next.Length;
+            }
+
+            e.Handled = true;
+        }
+    }
+
+    private NickCompletionState? _completion;
+
+    private sealed class NickCompletionState
+    {
+        public string Partial { get; init; } = string.Empty;
+
+        public List<string> Matches { get; init; } = new();
+
+        public int Index { get; set; }
+    }
+
+    private void CompleteNick(TextBox tb)
+    {
+        var vm = ViewModel;
+        if (vm?.ActiveChannel is null)
+        {
+            return;
+        }
+
+        var text = tb.Text ?? string.Empty;
+        var caret = tb.CaretIndex;
+        var start = caret;
+        while (start > 0 && !char.IsWhiteSpace(text[start - 1]))
+        {
+            start--;
+        }
+
+        var partial = text.Substring(start, caret - start);
+        if (string.IsNullOrEmpty(partial))
+        {
+            _completion = null;
+            return;
+        }
+
+        var max = vm.Hub.Configuration.Behaviour.MaximumNickCompletions;
+        var matches = vm.ActiveChannel.Nicks
+            .Select(static n => n.Nick)
+            .Where(n => n.Length > 0 && n.StartsWith(partial, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(static n => n, StringComparer.OrdinalIgnoreCase)
+            .Take(max)
+            .ToList();
+
+        if (matches.Count == 0)
+        {
+            _completion = null;
+            return;
+        }
+
+        if (matches.Count == 1)
+        {
+            ReplaceToken(tb, text, start, caret, matches[0], vm, addSuffix: true);
+            _completion = null;
+            return;
+        }
+
+        var common = LongestCommonPrefix(matches);
+        if (common.Length > partial.Length)
+        {
+            // Extend to the longest shared prefix; start cycling only once there is no further extension.
+            ReplaceToken(tb, text, start, caret, common, vm, addSuffix: false);
+            _completion = null;
+            return;
+        }
+
+        if (_completion is not null && _completion.Partial == partial && _completion.Matches.Count == matches.Count)
+        {
+            _completion.Index = (_completion.Index + 1) % _completion.Matches.Count;
+        }
+        else
+        {
+            _completion = new NickCompletionState { Partial = partial, Matches = matches, Index = 0 };
+        }
+
+        ReplaceToken(tb, text, start, caret, _completion.Matches[_completion.Index], vm, addSuffix: true);
+    }
+
+    private static void ReplaceToken(TextBox tb, string text, int start, int caret, string replacement, MainViewModel vm, bool addSuffix)
+    {
+        var before = text[..start];
+        var after = text[caret..];
+        var suffix = addSuffix ? (start == 0 ? vm.Hub.Configuration.Behaviour.NickCompletionSuffix : " ") : string.Empty;
+        var inserted = before + replacement + suffix;
+        tb.Text = inserted + after;
+        tb.CaretIndex = inserted.Length;
+    }
+
+    private static string LongestCommonPrefix(IEnumerable<string> values)
+    {
+        var list = values.ToList();
+        if (list.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var prefix = list[0];
+        foreach (var value in list.Skip(1))
+        {
+            var i = 0;
+            while (i < prefix.Length && i < value.Length &&
+                   char.ToLowerInvariant(prefix[i]) == char.ToLowerInvariant(value[i]))
+            {
+                i++;
+            }
+
+            prefix = prefix[..i];
+            if (prefix.Length == 0)
+            {
+                break;
+            }
+        }
+
+        return prefix;
+    }
+
+    private static void InsertControlCode(TextBox tb, char code)
+    {
+        var start = tb.CaretIndex;
+        var text = tb.Text ?? "";
+        var before = text[..start];
+        var after = text[start..];
+        tb.Text = $"{before}{code}{after}";
+        tb.CaretIndex = start + 1;
+    }
+
+    private void InsertColorMenu(TextBox tb)
+    {
+        var popup = new ColorPalettePopup(tb);
+        popup.ColorSelected += (_, colorIndex) =>
+        {
+            var code = IrcControlCodes.Color;
+            var colorCode = colorIndex.ToString("D2");
+            var start = tb.CaretIndex;
+            var text = tb.Text ?? "";
+            var before = text[..start];
+            var after = text[start..];
+            tb.Text = $"{before}{code}{colorCode}{after}";
+            tb.CaretIndex = start + 3;
+            popup.Close();
+        };
+        popup.Show(this);
+    }
+
+    private async void OpenScriptEditor()
+    {
+        var editor = new ScriptEditorWindow();
+        await editor.ShowDialog(this);
+    }
+
+    private async void OpenSettings()
+    {
+        if (ViewModel is not { } vm)
+        {
+            return;
+        }
+
+        var dialog = new SettingsWindow(vm);
+        await dialog.ShowDialog<bool>(this);
+
+        // Settings are persisted immediately by the dialog, so adopt them in the running
+        // session: pick up added/removed networks and re-apply the visual appearance. A
+        // changed interface language is applied by restarting the client (see SettingsWindow).
+        vm.Hub.LoadNetworksFromConfiguration();
+        ApplyAppearance();
+    }
+
+    public void ApplyAppearance()
+    {
+        if (ViewModel?.Hub.Configuration.Appearance is not { } appearance)
+        {
+            return;
+        }
+
+        var variant = appearance.Theme.Equals("Light", StringComparison.OrdinalIgnoreCase)
+            ? ThemeVariant.Light
+            : appearance.Theme.Equals("System", StringComparison.OrdinalIgnoreCase)
+                ? ThemeVariant.Default
+                : ThemeVariant.Dark;
+        Application.Current.RequestedThemeVariant = variant;
+
+        var fontFamily = new FontFamily(appearance.FontFamily);
+        ChatBox.FontFamily = fontFamily;
+        ChatBox.FontSize = appearance.FontSize;
+        InputBox.FontSize = appearance.FontSize;
+
+        // Put the emoji font first so colour emoji glyphs are preferred over any monochrome
+        // emoji that the text font might carry, while normal text still falls through to it.
+        InputBox.FontFamily = appearance.UseSeparateEmojiFont &&
+                              !string.IsNullOrWhiteSpace(appearance.EmojiFontFamily)
+            ? new FontFamily($"{appearance.EmojiFontFamily}, {appearance.FontFamily}")
+            : fontFamily;
+    }
+
+    private void OnColorSelected(object? sender, int colorIndex)
+    {
+        if (sender is Views.ColorPalette)
+        {
+            var code = IrcControlCodes.Color;
+            var colorCode = colorIndex.ToString("D2");
+            var tb = InputBox;
+            var start = tb.CaretIndex;
+            var text = tb.Text ?? "";
+            var before = text[..start];
+            var after = text[start..];
+            tb.Text = $"{before}{code}{colorCode}{after}";
+            tb.CaretIndex = start + 3;
+        }
+    }
+}

@@ -1,0 +1,17 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>CIrc.Scripting.Lua</RootNamespace>
+    <AssemblyName>cIRC.Scripting.Lua</AssemblyName>
+    <Description>Lua scripting module for cIRC based on MoonSharp.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MoonSharp" Version="2.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\cIRC.Core\cIRC.Core.csproj" />
+  </ItemGroup>
+
+</Project>
