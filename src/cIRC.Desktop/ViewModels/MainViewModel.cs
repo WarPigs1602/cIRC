@@ -692,8 +692,25 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             var isSelf = isupport.Comparer.Equals(member.Nick, client.Nickname);
             var outranks = viewerRank > member.Rank;
             var canModerateTarget = viewerCanModerate && outranks && !isSelf;
-            var isOp = member.IsOperator;
-            var isVoiced = member.IsVoiced;
+
+            // One capability entry per server-supported prefix mode, highest rank first.
+            var modeActions = new List<NickModeAction>();
+            foreach (var prefix in isupport.Prefixes)
+            {
+                var modeRank = isupport.RankOfMode(prefix.Mode);
+                // Same rank is enough to set/remove this mode on others (equal status included); the
+                // viewer must still hold at least the mode themselves and not target themselves.
+                var canModerate = viewerRank >= modeRank && viewerRank >= member.Rank && !isSelf;
+                var hasMode = member.HasMode(prefix.Mode);
+                modeActions.Add(new NickModeAction
+                {
+                    Mode = prefix.Mode,
+                    Symbol = prefix.Symbol,
+                    Label = ModeLabel(prefix.Mode),
+                    CanGrant = canModerate && !hasMode,
+                    CanRemove = canModerate && hasMode,
+                });
+            }
 
             vm.Nicks.Add(new NickViewModel
             {
@@ -705,14 +722,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 AwayMessage = member.User.AwayMessage,
                 IsSelf = isSelf,
                 Account = member.User.Account,
-                IsOperator = isOp,
+                IsOperator = member.IsOperator,
                 IsHalfOperator = member.IsHalfOperator,
-                IsVoiced = isVoiced,
+                IsVoiced = member.IsVoiced,
                 PrefixSymbols = member.PrefixSymbols,
-                CanOp = viewerRank >= opRank && outranks && !isSelf && !isOp,
-                CanDeop = viewerRank >= opRank && outranks && !isSelf && isOp,
-                CanVoice = canModerateTarget && !isVoiced,
-                CanDevoice = canModerateTarget && isVoiced,
+                PrefixModeActions = modeActions,
                 CanKick = canModerateTarget,
                 CanBan = canModerateTarget,
             });
@@ -1070,13 +1084,24 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void SetNickMode(NickViewModel? nick, bool add, char mode)
+    public void SetNickMode(NickViewModel? nick, bool add, char mode)
     {
         if (nick?.Owner is { Network.Client: { } client } owner)
         {
             _ = client.SetMemberModesAsync(owner.Name, add, mode, [nick.Nick]);
         }
     }
+
+    /// <summary>Localized label for a membership mode, falling back to a generic "Mode X" form.</summary>
+    private string ModeLabel(char mode) => mode switch
+    {
+        'q' => _hub.Localizer.Get("nicklist.contextOwner"),
+        'a' => _hub.Localizer.Get("nicklist.contextAdmin"),
+        'o' => _hub.Localizer.Get("nicklist.contextOp"),
+        'h' => _hub.Localizer.Get("nicklist.contextHalfOp"),
+        'v' => _hub.Localizer.Get("nicklist.contextVoice"),
+        _ => _hub.Localizer.Format("nicklist.contextMode", mode),
+    };
 
     /// <summary>
     /// Connects the networks that are configured for it. The hub only connects a network when the

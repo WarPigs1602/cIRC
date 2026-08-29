@@ -73,55 +73,87 @@ public sealed class NickControl : TextBlock
     private static ContextMenu BuildContextMenu()
     {
         var menu = new ContextMenu();
-        menu.Items.Add(MakeItem("nicklist.contextQuery", "query", hideSelf: true));
-        menu.Items.Add(MakeItem("nicklist.contextWhois", "whois"));
-        menu.Items.Add(MakeItem("nicklist.contextCopy", "copy"));
-        menu.Items.Add(new Separator());
-        menu.Items.Add(MakeItem("nicklist.contextOp", "op", visible: "CanOp"));
-        menu.Items.Add(MakeItem("nicklist.contextDeop", "deop", visible: "CanDeop"));
-        menu.Items.Add(MakeItem("nicklist.contextVoice", "voice", visible: "CanVoice"));
-        menu.Items.Add(MakeItem("nicklist.contextDevoice", "devoice", visible: "CanDevoice"));
-        menu.Items.Add(new Separator());
-        menu.Items.Add(MakeItem("nicklist.contextKick", "kick", visible: "CanKick"));
-        menu.Items.Add(MakeItem("nicklist.contextBan", "ban", visible: "CanBan"));
-        menu.Items.Add(MakeItem("nicklist.contextIgnore", "ignore", hideSelf: true));
+        // The mode-specific entries depend on the server's PREFIX= list, so build the items when the
+        // menu opens (the resolved nick is available via DataContext by then).
+        menu.Opening += (_, _) => menu.ItemsSource = NickActions.BuildContextMenuItems(menu.DataContext as NickViewModel);
         return menu;
     }
+}
 
-    private static MenuItem MakeItem(string locKey, string tag, bool hideSelf = false, string? visible = null)
+/// <summary>
+/// Builds the nick context-menu entries (query, WHOIS, copy, per-prefix grant/remove, kick, ban,
+/// ignore) and executes them on a <see cref="MainViewModel"/>. The grant/remove entries are derived
+/// from the server's PREFIX= capability, so every supported mode is offered, not just @ and +.
+/// </summary>
+internal static class NickActions
+{
+    public static List<Control> BuildContextMenuItems(NickViewModel? nick)
     {
-        var item = new MenuItem
+        var items = new List<Control>();
+        if (nick is null)
         {
-            Header = Tr.Instance[locKey],
-            Tag = tag,
-        };
-        item.Click += OnMenuClick;
+            return items;
+        }
+
+        items.Add(MakeItem(nick, Tr.Instance.Get("nicklist.contextQuery"), "query", hideSelf: true));
+        items.Add(MakeItem(nick, Tr.Instance.Get("nicklist.contextWhois"), "whois"));
+        items.Add(MakeItem(nick, Tr.Instance.Get("nicklist.contextCopy"), "copy"));
+
+        var modeItems = new List<Control>();
+        foreach (var action in nick.PrefixModeActions)
+        {
+            if (action.CanGrant)
+            {
+                modeItems.Add(MakeItem(nick, Tr.Instance.Format("nicklist.contextGrant", action.Label), "grant:" + action.Mode));
+            }
+
+            if (action.CanRemove)
+            {
+                modeItems.Add(MakeItem(nick, Tr.Instance.Format("nicklist.contextRemove", action.Label), "remove:" + action.Mode));
+            }
+        }
+
+        if (modeItems.Count > 0)
+        {
+            items.Add(new Separator());
+            items.AddRange(modeItems);
+            items.Add(new Separator());
+        }
+        else
+        {
+            items.Add(new Separator());
+        }
+
+        if (nick.CanKick)
+        {
+            items.Add(MakeItem(nick, Tr.Instance.Get("nicklist.contextKick"), "kick"));
+        }
+
+        if (nick.CanBan)
+        {
+            items.Add(MakeItem(nick, Tr.Instance.Get("nicklist.contextBan"), "ban"));
+        }
+
+        items.Add(MakeItem(nick, Tr.Instance.Get("nicklist.contextIgnore"), "ignore", hideSelf: true));
+
+        return items;
+    }
+
+    private static MenuItem MakeItem(NickViewModel nick, string header, string tag, bool hideSelf = false)
+    {
+        var item = new MenuItem { Header = header, Tag = tag };
+        item.Click += (_, _) => OnClick(item, nick, tag);
 
         if (hideSelf)
         {
             item.Bind(MenuItem.IsVisibleProperty, new Binding("IsSelf") { Converter = Converters.InverseBool });
         }
-        else if (visible is not null)
-        {
-            item.Bind(MenuItem.IsVisibleProperty, new Binding(visible));
-        }
 
         return item;
     }
 
-    private static void OnMenuClick(object? sender, RoutedEventArgs e)
+    private static void OnClick(MenuItem item, NickViewModel nick, string tag)
     {
-        if (sender is not MenuItem { DataContext: NickViewModel nick } item)
-        {
-            return;
-        }
-
-        var tag = item.Tag?.ToString();
-        if (tag is null)
-        {
-            return;
-        }
-
         if (tag == "copy")
         {
             if (item.GetVisualRoot() is TopLevel tl)
@@ -132,17 +164,25 @@ public sealed class NickControl : TextBlock
             return;
         }
 
-        NickActions.Execute(nick.Owner?.Main, nick, tag);
+        Execute(nick.Owner?.Main, nick, tag);
     }
-}
 
-/// <summary>Single source of truth for executing a nick context-menu action on a <see cref="MainViewModel"/>.</summary>
-internal static class NickActions
-{
     public static void Execute(MainViewModel? main, NickViewModel? nick, string? tag)
     {
         if (main is null || nick is null || tag is null)
         {
+            return;
+        }
+
+        if (tag.StartsWith("grant:", StringComparison.OrdinalIgnoreCase))
+        {
+            main.SetNickMode(nick, true, tag[6]);
+            return;
+        }
+
+        if (tag.StartsWith("remove:", StringComparison.OrdinalIgnoreCase))
+        {
+            main.SetNickMode(nick, false, tag[7]);
             return;
         }
 
@@ -153,18 +193,6 @@ internal static class NickActions
                 break;
             case "whois":
                 main.WhoisNickCommand.Execute(nick);
-                break;
-            case "op":
-                main.OpNickCommand.Execute(nick);
-                break;
-            case "deop":
-                main.DeopNickCommand.Execute(nick);
-                break;
-            case "voice":
-                main.VoiceNickCommand.Execute(nick);
-                break;
-            case "devoice":
-                main.DevoiceNickCommand.Execute(nick);
                 break;
             case "kick":
                 main.KickNickCommand.Execute(nick);

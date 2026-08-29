@@ -62,21 +62,12 @@ public sealed partial class NickViewModel : ObservableObject
     [ObservableProperty]
     private bool _isVoiced;
 
-    /// <summary>Viewer may grant op to this nick (viewer outranks it and may set +o).</summary>
-    [ObservableProperty]
-    private bool _canOp;
-
-    /// <summary>Viewer may remove op from this nick.</summary>
-    [ObservableProperty]
-    private bool _canDeop;
-
-    /// <summary>Viewer may grant voice to this nick.</summary>
-    [ObservableProperty]
-    private bool _canVoice;
-
-    /// <summary>Viewer may remove voice from this nick.</summary>
-    [ObservableProperty]
-    private bool _canDevoice;
+    /// <summary>
+    /// Per-membership-mode grant/remove capabilities, derived from the server's PREFIX= list and the
+    /// viewer's own rank. Replaces the old fixed op/voice flags so every supported mode (owner, admin,
+    /// op, half-op, voice, …) is offered when the server advertises it.
+    /// </summary>
+    public List<NickModeAction> PrefixModeActions { get; set; } = new();
 
     /// <summary>Viewer may kick this nick.</summary>
     [ObservableProperty]
@@ -190,4 +181,23 @@ public sealed partial class ChannelViewModel : ObservableObject
     {
         UnreadCount = 0;
     }
+}
+
+/// <summary>
+/// Describes whether the viewer can grant or remove a single membership mode for a nick. The modes
+/// come straight from the server's PREFIX= capability, so every prefix the server supports (owner,
+/// admin, op, half-op, voice, …) is represented instead of only @ and +.
+/// </summary>
+public sealed class NickModeAction
+{
+    public char Mode { get; init; }
+
+    public char Symbol { get; init; }
+
+    /// <summary>Localized label for the mode, e.g. "Op", "HalfOp", "Owner".</summary>
+    public string Label { get; init; } = string.Empty;
+
+    public bool CanGrant { get; init; }
+
+    public bool CanRemove { get; init; }
 }

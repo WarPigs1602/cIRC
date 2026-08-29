@@ -249,65 +249,77 @@ public partial class MainWindow : Window
             return;
         }
 
-        // The special (About/Welcome) page lives in its own list box; keep the two
-        // lists' selections in sync so only the active entry is highlighted.
-        if (ViewModel.SpecialPages.Contains(activeChannel))
+        // When a window is new, the tree may not be laid out yet (a freshly added network), so the
+        // inner list box is not reachable. Retry once after the next layout pass.
+        if (!ApplyChannelSelection(activeChannel))
+        {
+            Dispatcher.UIThread.Post(UpdateChannelSelection);
+        }
+    }
+
+    /// <returns>True once the active channel is selected in the tree; false when the tree is not ready.</returns>
+    private bool ApplyChannelSelection(ChannelViewModel activeChannel)
+    {
+        if (ViewModel?.ActiveChannel is not { } current || current != activeChannel)
+        {
+            return true;
+        }
+
+        var layoutPending = false;
+        var isSpecial = ViewModel.SpecialPages.Contains(activeChannel);
+
+        // Special (About/Welcome) page and the network windows live in separate list boxes; only
+        // one of them may show a selection at a time.
+        if (isSpecial)
         {
             if (SpecialList.SelectedItem != activeChannel)
             {
                 SpecialList.SelectedItem = activeChannel;
             }
-
-            NetworkList.SelectedItem = null;
-            foreach (var network in NetworkList.Items.OfType<NetworkViewModel>())
-            {
-                var channelList = FindChannelListBox(network);
-                if (channelList?.SelectedItem is not null)
-                {
-                    channelList.SelectedItem = null;
-                }
-            }
-
-            return;
         }
-
-        if (SpecialList.SelectedItem is not null)
+        else if (SpecialList.SelectedItem is not null)
         {
             SpecialList.SelectedItem = null;
         }
 
+        // Exactly one channel across all networks may be selected. Selecting the active window
+        // must clear the previous one, otherwise a stale selection keeps it looking "marked" and
+        // makes it impossible to click back to (the selection would not change, so nothing fires).
         foreach (var network in NetworkList.Items.OfType<NetworkViewModel>())
         {
-            if (network.Channels.Contains(activeChannel))
+            var channelList = FindChannelListBox(network);
+            var containsActive = network.Channels.Contains(activeChannel);
+
+            if (containsActive)
             {
-                var channelList = FindChannelListBox(network);
-                if (channelList is not null && channelList.SelectedItem != activeChannel)
+                if (channelList is null)
+                {
+                    layoutPending = true;
+                    continue;
+                }
+
+                if (channelList.SelectedItem != activeChannel)
                 {
                     channelList.SelectedItem = activeChannel;
                     channelList.ScrollIntoView(activeChannel);
                 }
-                break;
+            }
+            else if (channelList?.SelectedItem is not null)
+            {
+                channelList.SelectedItem = null;
             }
         }
+
+        return !layoutPending;
     }
 
     private ListBox? FindChannelListBox(NetworkViewModel network)
     {
-        foreach (var child in NetworkList.GetVisualChildren())
-        {
-            if (child is ListBox listBox && listBox.ItemsSource == network.Channels)
-            {
-                return listBox;
-            }
-            foreach (var subChild in child.GetVisualChildren())
-            {
-                if (subChild is ListBox listBox2 && listBox2.ItemsSource == network.Channels)
-                {
-                    return listBox2;
-                }
-            }
-        }
-        return null;
+        // The per-channel list box is nested several levels below the network node, so a shallow
+        // child scan never reaches it. Walk the whole visual subtree and match by ItemsSource.
+        return NetworkList.GetVisualDescendants()
+            .OfType<ListBox>()
+            .FirstOrDefault(lb => lb.ItemsSource == network.Channels);
     }
 
     private void ScrollToEnd()
@@ -317,9 +329,16 @@ public partial class MainWindow : Window
 
     private void OnNetworkSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (e.AddedItems.Count > 0 && e.AddedItems[0] is NetworkViewModel network)
+        // Clicking the server name in the tree must not mark/select the whole server; ignore it.
+        if (e.AddedItems.Count > 0 && e.AddedItems[0] is NetworkViewModel)
         {
-            ViewModel!.ActiveChannel = network.ServerChannel;
+            NetworkList.SelectedItem = null;
+            return;
+        }
+
+        if (e.AddedItems.Count > 0 && e.AddedItems[0] is ChannelViewModel channel)
+        {
+            ViewModel!.ActiveChannel = channel;
         }
     }
 
@@ -378,25 +397,23 @@ public partial class MainWindow : Window
         InsertColorMenu(InputBox);
     }
 
-    private async void OnNickContextMenuClick(object? sender, RoutedEventArgs e)
+    private void OnNickTextLoaded(object? sender, RoutedEventArgs e)
     {
-        if (sender is not MenuItem { DataContext: NickViewModel nick } item || ViewModel is null)
+        // The nick context menu is rebuilt each time it opens so the grant/remove entries reflect the
+        // server's current PREFIX= modes and the viewer's rank for this nick.
+        if (sender is TextBlock { ContextMenu: { } menu })
         {
-            return;
+            menu.Opening -= OnNickContextMenuOpening;
+            menu.Opening += OnNickContextMenuOpening;
         }
+    }
 
-        var tag = item.Tag?.ToString();
-        if (tag == "copy")
+    private void OnNickContextMenuOpening(object? sender, CancelEventArgs e)
+    {
+        if (sender is ContextMenu { DataContext: NickViewModel nick } menu)
         {
-            if (this.GetVisualRoot() is TopLevel tl)
-            {
-                await tl.Clipboard!.SetTextAsync(nick.Nick);
-            }
-
-            return;
+            menu.ItemsSource = NickActions.BuildContextMenuItems(nick);
         }
-
-        NickActions.Execute(ViewModel, nick, tag);
     }
 
     private void OnInputKeyDown(object? sender, KeyEventArgs e)

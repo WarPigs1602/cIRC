@@ -72,6 +72,7 @@
     "lag": "Lag: {0} ms",
     "tlsActive": "TLS: {0}",
     "tlsInactive": "Unencrypted",
+    "lineCount": "{0} lines",
     "networkCount": {
       "one": "{0} network",
       "other": "{0} networks"
@@ -101,10 +102,16 @@
     "contextWhois": "WHOIS",
     "contextQuery": "Private message",
     "contextCopy": "Copy nick",
-    "contextOp": "Give op",
+    "contextOp": "Op",
     "contextDeop": "Take op",
-    "contextVoice": "Give voice",
+    "contextVoice": "Voice",
     "contextDevoice": "Take voice",
+    "contextOwner": "Owner",
+    "contextAdmin": "Admin",
+    "contextHalfOp": "HalfOp",
+    "contextGrant": "Give {0}",
+    "contextRemove": "Take {0}",
+    "contextMode": "Mode {0}",
     "contextKick": "Kick",
     "contextBan": "Ban",
     "contextIgnore": "Ignore"

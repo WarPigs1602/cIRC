@@ -189,7 +189,7 @@
                   </ContextMenu>
                 </StackPanel.ContextMenu>
                 <TextBlock Text="{Binding Name}" FontWeight="Bold"/>
-                <TextBlock Text="{Binding Status}" Foreground="Gray" FontSize="11"/>
+                <TextBlock Text="{Binding TreeStatus}" Foreground="Gray" FontSize="11"/>
                 <TextBlock Text="{Binding UnreadCount}" Foreground="#ffcc00" FontSize="11"
                            IsVisible="{Binding UnreadCount, Converter={x:Static views:Converters.IsPositive}}"/>
               </StackPanel>
@@ -314,34 +314,10 @@
               <TextBlock Text="{Binding DisplayName}"
                          Foreground="{Binding IsAway, Converter={x:Static views:Converters.AwayForeground}}"
                          FontStyle="{Binding IsAway, Converter={x:Static views:Converters.AwayStyle}}"
-                         ToolTip.Tip="{Binding HoverInfo}">
+                         ToolTip.Tip="{Binding HoverInfo}"
+                         Loaded="OnNickTextLoaded">
                 <TextBlock.ContextMenu>
-                  <ContextMenu>
-                    <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[nicklist.contextQuery]}"
-                              Tag="query" Click="OnNickContextMenuClick"
-                              IsVisible="{Binding IsSelf, Converter={x:Static views:Converters.InverseBool}}"/>
-                    <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[nicklist.contextWhois]}"
-                              Tag="whois" Click="OnNickContextMenuClick"/>
-                    <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[nicklist.contextCopy]}"
-                              Tag="copy" Click="OnNickContextMenuClick"/>
-                    <Separator/>
-                    <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[nicklist.contextOp]}"
-                              Tag="op" Click="OnNickContextMenuClick" IsVisible="{Binding CanOp}"/>
-                    <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[nicklist.contextDeop]}"
-                              Tag="deop" Click="OnNickContextMenuClick" IsVisible="{Binding CanDeop}"/>
-                    <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[nicklist.contextVoice]}"
-                              Tag="voice" Click="OnNickContextMenuClick" IsVisible="{Binding CanVoice}"/>
-                    <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[nicklist.contextDevoice]}"
-                              Tag="devoice" Click="OnNickContextMenuClick" IsVisible="{Binding CanDevoice}"/>
-                    <Separator/>
-                    <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[nicklist.contextKick]}"
-                              Tag="kick" Click="OnNickContextMenuClick" IsVisible="{Binding CanKick}"/>
-                    <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[nicklist.contextBan]}"
-                              Tag="ban" Click="OnNickContextMenuClick" IsVisible="{Binding CanBan}"/>
-                    <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[nicklist.contextIgnore]}"
-                              Tag="ignore" Click="OnNickContextMenuClick"
-                              IsVisible="{Binding IsSelf, Converter={x:Static views:Converters.InverseBool}}"/>
-                  </ContextMenu>
+                  <ContextMenu Opening="OnNickContextMenuOpening"/>
                 </TextBlock.ContextMenu>
               </TextBlock>
             </DataTemplate>

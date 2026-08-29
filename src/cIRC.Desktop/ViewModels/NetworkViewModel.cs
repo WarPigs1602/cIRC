@@ -24,6 +24,13 @@ public sealed partial class NetworkViewModel : ObservableObject
         {
             Status = _owner.Localizer.Get("status.offline");
         };
+
+        // Keep the line count (used in place of the "Online" label) in sync with the buffer.
+        ServerChannel.Messages.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(ServerLineCount));
+            OnPropertyChanged(nameof(TreeStatus));
+        };
     }
 
     public IrcClient? Client { get; }
@@ -46,6 +53,15 @@ public sealed partial class NetworkViewModel : ObservableObject
     [ObservableProperty]
     private string _status;
 
+    /// <summary>Number of lines currently buffered in the server window.</summary>
+    public int ServerLineCount => ServerChannel.Messages.Count;
+
+    /// <summary>
+    /// What the tree shows next to the network name: the live line count once the network is
+    /// online, otherwise the connection status ("Offline", "Connecting…", …).
+    /// </summary>
+    public string TreeStatus => IsRegistered ? _owner.Localizer.Format("status.lineCount", ServerLineCount) : Status;
+
     [ObservableProperty]
     private bool _isConnected;
 
@@ -57,6 +73,10 @@ public sealed partial class NetworkViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isRegistered;
+
+    partial void OnStatusChanged(string value) => OnPropertyChanged(nameof(TreeStatus));
+
+    partial void OnIsRegisteredChanged(bool value) => OnPropertyChanged(nameof(TreeStatus));
 
     [ObservableProperty]
     private string? _nickname;
