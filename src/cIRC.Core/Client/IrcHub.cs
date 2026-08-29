@@ -335,7 +335,7 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
 
         client.Connected += (_, args) =>
         {
-            Print(client.NetworkName, null, args.Message);
+            Print(client.NetworkName, null, args.Message!);
             Dispatch(new ScriptEvent(ScriptEvents.Connect)
                 .With("network", client.NetworkName)
                 .With("message", args.Message));
@@ -344,7 +344,7 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
         client.Registered += (_, args) =>
         {
             network.AdvanceServer();
-            Print(client.NetworkName, null, args.Message);
+            Print(client.NetworkName, null, args.Message!);
             Dispatch(new ScriptEvent(ScriptEvents.Registered)
                 .With("network", client.NetworkName)
                 .With("nick", client.Nickname));
@@ -352,7 +352,7 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
 
         client.Disconnected += (_, args) =>
         {
-            Print(client.NetworkName, null, args.Message);
+            Print(client.NetworkName, null, args.Message!);
             Dispatch(new ScriptEvent(ScriptEvents.Disconnect)
                 .With("network", client.NetworkName)
                 .With("message", args.Message));

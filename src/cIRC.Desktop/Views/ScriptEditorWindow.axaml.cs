@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using CIrc.Desktop.ViewModels;
 
 namespace CIrc.Desktop.Views;
@@ -27,20 +28,26 @@ public partial class ScriptEditorWindow : Window
 
     private async void OnOpenClick(object? sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog();
-        dialog.Filters.Add(new FileDialogFilter { Name = "Lua Scripts", Extensions = { "lua" } });
-        dialog.Filters.Add(new FileDialogFilter { Name = "All Files", Extensions = { "*" } });
-        var result = await dialog.ShowAsync(this);
-        if (result is { Length: > 0 } files)
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            _vm.OpenFile(files[0]);
+            Title = "Open Lua Script",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("Lua Scripts") { Patterns = ["*.lua"] },
+                FilePickerFileTypes.All
+            ]
+        });
+        if (files is { Count: > 0 } picked && picked[0].Path is { } path)
+        {
+            _vm.OpenFile(path.LocalPath);
             EditorTextBox.Text = _vm.Content;
         }
     }
 
     private async void OnSaveClick(object? sender, RoutedEventArgs e)
     {
-        _vm.Content = EditorTextBox.Text;
+        _vm.Content = EditorTextBox.Text!;
         if (string.IsNullOrEmpty(_vm.FilePath))
         {
             await SaveAs();
@@ -53,26 +60,32 @@ public partial class ScriptEditorWindow : Window
 
     private async void OnSaveAsClick(object? sender, RoutedEventArgs e)
     {
-        _vm.Content = EditorTextBox.Text;
+        _vm.Content = EditorTextBox.Text!;
         await SaveAs();
     }
 
     private async Task SaveAs()
     {
-        var dialog = new SaveFileDialog();
-        dialog.Filters.Add(new FileDialogFilter { Name = "Lua Scripts", Extensions = { "lua" } });
-        dialog.DefaultExtension = "lua";
-        var result = await dialog.ShowAsync(this);
-        if (result is not null)
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            _vm.FilePath = result;
+            Title = "Save Lua Script",
+            DefaultExtension = "lua",
+            FileTypeChoices =
+            [
+                new FilePickerFileType("Lua Scripts") { Patterns = ["*.lua"] },
+                FilePickerFileTypes.All
+            ]
+        });
+        if (file is { Path: { } path })
+        {
+            _vm.FilePath = path.LocalPath;
             _vm.Save();
         }
     }
 
     private void OnRunClick(object? sender, RoutedEventArgs e)
     {
-        _vm.Content = EditorTextBox.Text;
+        _vm.Content = EditorTextBox.Text!;
         _vm.Run();
     }
 

@@ -5,49 +5,57 @@
         x:Class="CIrc.Desktop.Views.ChannelEditorDialog"
         x:CompileBindings="False"
         Title="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelEditTitle]}"
-        Width="420" Height="340"
+        Width="460" Height="420"
         Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
         WindowStartupLocation="CenterOwner"
         CanResize="False">
 
   <Grid RowDefinitions="*,Auto" Margin="16">
-    <StackPanel Grid.Row="0" Spacing="12">
-      <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelEditTitle]}"
-                 FontWeight="Bold" FontSize="16"/>
+    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="14" Margin="0,0,4,0">
+      <TextBlock Classes="PageHeader"
+                 Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelEditTitle]}"/>
 
-      <!-- Name & Key -->
-      <Grid ColumnDefinitions="*,160" ColumnSpacing="12">
-        <StackPanel Spacing="4">
-          <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelName]}" Opacity="0.7"/>
-          <TextBox Text="{Binding Channel.Name}"/>
+      <Border Classes="Card">
+        <StackPanel Spacing="10">
+          <Grid Classes="Field" ColumnDefinitions="160,*">
+            <TextBlock Classes="FieldLabel" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelName]}"/>
+            <TextBox Grid.Column="1" Text="{Binding Channel.Name}"/>
+          </Grid>
+          <Grid Classes="Field" ColumnDefinitions="160,*">
+            <TextBlock Classes="FieldLabel" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelKey]}"/>
+            <TextBox Grid.Column="1" Text="{Binding Channel.Key}" PasswordChar="*"/>
+          </Grid>
         </StackPanel>
-        <StackPanel Spacing="4" Grid.Column="1">
-          <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelKey]}" Opacity="0.7"/>
-          <TextBox Text="{Binding Channel.Key}" PasswordChar="*"/>
+      </Border>
+
+      <Border Classes="Card">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="SubTitle" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelOptions]}"/>
+          <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelAutoJoin]}"
+                    IsChecked="{Binding Channel.AutoJoin}"/>
+          <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelEnableLogging]}"
+                    IsChecked="{Binding Channel.EnableLogging}"/>
+          <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelShowJoinPart]}"
+                    IsChecked="{Binding Channel.ShowJoinPart}"/>
         </StackPanel>
-      </Grid>
+      </Border>
 
-      <!-- Options -->
-      <StackPanel Spacing="8">
-        <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelAutoJoin]}"
-                  IsChecked="{Binding Channel.AutoJoin}"/>
-        <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelEnableLogging]}"
-                  IsChecked="{Binding Channel.EnableLogging}"/>
-        <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelShowJoinPart]}"
-                  IsChecked="{Binding Channel.ShowJoinPart}"/>
-      </StackPanel>
-
-      <!-- Join delay -->
-      <StackPanel Spacing="4">
-        <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelJoinDelay]}" Opacity="0.7"/>
-        <NumericUpDown Value="{Binding Channel.JoinDelay}" Minimum="0" Maximum="60000" Width="140" HorizontalAlignment="Left"/>
-      </StackPanel>
+      <Border Classes="Card">
+        <StackPanel Spacing="8">
+          <Grid Classes="Field" ColumnDefinitions="160,*">
+            <TextBlock Classes="FieldLabel" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.channelJoinDelay]}"/>
+            <NumericUpDown Grid.Column="1" Value="{Binding Channel.JoinDelay}" Minimum="0" Maximum="60000" Width="140" HorizontalAlignment="Left"/>
+          </Grid>
+        </StackPanel>
+      </Border>
     </StackPanel>
+    </ScrollViewer>
 
     <!-- Buttons -->
-    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0" Spacing="8">
-      <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[button.ok]}" Click="OnOkClick" Padding="18,5"/>
-      <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[button.cancel]}" Click="OnCancelClick" Padding="18,5"/>
+    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0" Spacing="10">
+      <Button Classes="DialogButton" Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[button.ok]}" Click="OnOkClick"/>
+      <Button Classes="DialogButton" Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[button.cancel]}" Click="OnCancelClick"/>
     </StackPanel>
   </Grid>
 </Window>

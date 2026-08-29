@@ -4,47 +4,40 @@
         x:Class="CIrc.Desktop.Views.ServerEditorDialog"
         x:CompileBindings="False"
         Title="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverEditTitle]}"
-        Width="460" Height="440"
+        Width="500" Height="500"
         Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
         WindowStartupLocation="CenterOwner"
         CanResize="False">
 
   <Grid RowDefinitions="*,Auto" Margin="16">
-    <StackPanel Grid.Row="0" Spacing="14">
-      <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverEditTitle]}"
-                 FontWeight="Bold" FontSize="16"/>
+    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="14" Margin="0,0,4,0">
+      <TextBlock Classes="PageHeader"
+                 Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverEditTitle]}"/>
 
-      <!-- Address section -->
-      <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
-              BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
-              BorderThickness="1" CornerRadius="6" Padding="12">
-        <StackPanel Spacing="8">
-          <Grid ColumnDefinitions="*,110" ColumnSpacing="10">
-            <StackPanel Spacing="4">
-              <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverHost]}" FontSize="12" Opacity="0.7"/>
-              <TextBox Text="{Binding Server.Host}"/>
-            </StackPanel>
-            <StackPanel Spacing="4" Grid.Column="1">
-              <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverPort]}" FontSize="12" Opacity="0.7"/>
-              <NumericUpDown Value="{Binding Server.Port}" Minimum="1" Maximum="65535"/>
-            </StackPanel>
+      <!-- Address -->
+      <Border Classes="Card">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="SubTitle" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverAddress]}"/>
+          <Grid Classes="Field" ColumnDefinitions="160,*">
+            <TextBlock Classes="FieldLabel" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverHost]}"/>
+            <TextBox Grid.Column="1" Text="{Binding Server.Host}"/>
           </Grid>
-
-          <StackPanel Spacing="6">
-            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkEnabled]}"
-                      IsChecked="{Binding Server.Enabled}"/>
-            <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverUseIpv6]}"
-                      IsChecked="{Binding Server.UseIpv6}"/>
-          </StackPanel>
+          <Grid Classes="Field" ColumnDefinitions="160,*">
+            <TextBlock Classes="FieldLabel" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverPort]}"/>
+            <NumericUpDown Grid.Column="1" Value="{Binding Server.Port}" Minimum="1" Maximum="65535" Width="140" HorizontalAlignment="Left"/>
+          </Grid>
+          <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkEnabled]}"
+                    IsChecked="{Binding Server.Enabled}" Margin="0,2,0,0"/>
+          <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverUseIpv6]}"
+                    IsChecked="{Binding Server.UseIpv6}" Margin="0,2,0,0"/>
         </StackPanel>
       </Border>
 
-      <!-- Security section -->
-      <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
-              BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
-              BorderThickness="1" CornerRadius="6" Padding="12">
-        <StackPanel Spacing="6">
-          <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.securitySection]}" FontWeight="SemiBold" FontSize="13"/>
+      <!-- Security -->
+      <Border Classes="Card">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="SubTitle" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.securitySection]}"/>
           <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverTls]}"
                     IsChecked="{Binding Server.UseTls}"/>
           <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverStartTls]}"
@@ -56,28 +49,27 @@
         </StackPanel>
       </Border>
 
-      <!-- Advanced section -->
-      <Border Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
-              BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
-              BorderThickness="1" CornerRadius="6" Padding="12">
-        <StackPanel Spacing="8">
-          <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkAdvanced]}" FontWeight="SemiBold" FontSize="13"/>
-          <StackPanel Spacing="4">
-            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverSniHost]}" FontSize="12" Opacity="0.7"/>
-            <TextBox Text="{Binding Server.SniHost}"/>
-          </StackPanel>
-          <StackPanel Spacing="4">
-            <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverFingerprint]}" FontSize="12" Opacity="0.7"/>
-            <TextBox Text="{Binding Server.PinnedFingerprint}"/>
-          </StackPanel>
+      <!-- Advanced -->
+      <Border Classes="Card">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="SubTitle" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.networkAdvanced]}"/>
+          <Grid Classes="Field" ColumnDefinitions="160,*">
+            <TextBlock Classes="FieldLabel" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverSniHost]}"/>
+            <TextBox Grid.Column="1" Text="{Binding Server.SniHost}"/>
+          </Grid>
+          <Grid Classes="Field" ColumnDefinitions="160,*">
+            <TextBlock Classes="FieldLabel" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.serverFingerprint]}"/>
+            <TextBox Grid.Column="1" Text="{Binding Server.PinnedFingerprint}"/>
+          </Grid>
         </StackPanel>
       </Border>
     </StackPanel>
+    </ScrollViewer>
 
     <!-- Buttons -->
-    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0" Spacing="8">
-      <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[button.ok]}" Click="OnOkClick" Padding="18,5"/>
-      <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[button.cancel]}" Click="OnCancelClick" Padding="18,5"/>
+    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0" Spacing="10">
+      <Button Classes="DialogButton" Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[button.ok]}" Click="OnOkClick"/>
+      <Button Classes="DialogButton" Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[button.cancel]}" Click="OnCancelClick"/>
     </StackPanel>
   </Grid>
 </Window>

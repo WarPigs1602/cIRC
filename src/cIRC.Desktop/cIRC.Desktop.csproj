@@ -4,11 +4,16 @@
     <OutputType>WinExe</OutputType>
     <RootNamespace>CIrc.Desktop</RootNamespace>
     <AssemblyName>cIRC</AssemblyName>
-    <Description>cIRC desktop client (Avalonia).</Description>
+    <Description>cIRC desktop client (Avalonia, cross-platform: Windows, Linux, macOS).</Description>
+    <RuntimeIdentifiers>win-x64;win-arm64;linux-x64;linux-arm64;osx-x64;osx-arm64</RuntimeIdentifiers>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <!-- Windows-only settings: ignored on Linux/macOS builds. -->
+  <PropertyGroup Condition="$([MSBuild]::IsOSPlatform('Windows')) or $(RuntimeIdentifier.Contains('win'))">
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\cIRC.ico</ApplicationIcon>
-    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
   <ItemGroup>
@@ -33,9 +38,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="Assets\cIRC.ico">
+    <Content Include="Assets\cIRC.ico" Condition="$([MSBuild]::IsOSPlatform('Windows')) or $(RuntimeIdentifier.Contains('win'))">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="cIRC.desktop" Condition="$([MSBuild]::IsOSPlatform('Linux')) or $(RuntimeIdentifier.Contains('linux'))">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
-
 </Project>

@@ -11,13 +11,17 @@ namespace CIrc.Desktop.Views;
 
 public partial class SettingsWindow : Window
 {
-    private readonly SettingsViewModel _settingsVm;
-    private readonly MainViewModel _mainViewModel;
-    private readonly string _originalLanguage;
+    private readonly SettingsViewModel _settingsVm = null!;
+    private readonly MainViewModel _mainViewModel = null!;
+    private readonly string _originalLanguage = null!;
 
-    public SettingsWindow(MainViewModel mainViewModel)
+    public SettingsWindow()
     {
         InitializeComponent();
+    }
+
+    public SettingsWindow(MainViewModel mainViewModel) : this()
+    {
         _mainViewModel = mainViewModel;
         _settingsVm = new SettingsViewModel(mainViewModel.Hub.ConfigManager);
         DataContext = _settingsVm;

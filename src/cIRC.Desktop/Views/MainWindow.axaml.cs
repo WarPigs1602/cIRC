@@ -589,7 +589,7 @@ public partial class MainWindow : Window
             : appearance.Theme.Equals("System", StringComparison.OrdinalIgnoreCase)
                 ? ThemeVariant.Default
                 : ThemeVariant.Dark;
-        Application.Current.RequestedThemeVariant = variant;
+        Application.Current!.RequestedThemeVariant = variant;
 
         var fontFamily = new FontFamily(appearance.FontFamily);
         ChatBox.FontFamily = fontFamily;

@@ -180,7 +180,7 @@ public sealed partial class ChannelViewModel : ObservableObject
 
     public string CloseLabel => Kind == ChannelKind.Channel ? _owner.Localizer.Get("tab.part") : _owner.Localizer.Get("button.close");
 
-    private void OnPropertyChanged(string propertyName) =>
+    private new void OnPropertyChanged(string? propertyName) =>
         OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(propertyName));
 
     [RelayCommand]

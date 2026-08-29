@@ -6,7 +6,7 @@ namespace CIrc.Desktop.Views;
 
 public partial class ChannelEditorDialog : Window
 {
-    private readonly ChannelConfiguration _channel;
+    private readonly ChannelConfiguration _channel = null!;
 
     public ChannelEditorDialog()
     {

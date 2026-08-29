@@ -6,7 +6,7 @@ namespace CIrc.Desktop.Views;
 
 public partial class ServerEditorDialog : Window
 {
-    private readonly ServerConfiguration _server;
+    private readonly ServerConfiguration _server = null!;
 
     public ServerEditorDialog()
     {

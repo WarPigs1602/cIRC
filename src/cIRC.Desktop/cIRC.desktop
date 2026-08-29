@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=cIRC
+GenericName=IRC Client
+Comment=A modern, extensible IRCv3.2 client
+Exec=cIRC
+Icon=cIRC
+Terminal=false
+Categories=Network;IRCClient;
+Keywords=IRC;chat;client;
