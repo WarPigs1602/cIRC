@@ -40,6 +40,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _hub.ClientAdded += (_, client) => AttachClient(client);
         _hub.TypingNotification += (_, args) => OnTypingNotification(args);
 
+        Networks.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(HasNetworks));
+            OnPropertyChanged(nameof(SelectedNetwork));
+        };
+
         _outgoingTypingTimer.Tick += (_, _) =>
         {
             SendOutgoingTyping(TypingState.Done);
@@ -130,11 +136,35 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public IrcHub Hub => _hub;
 
+    /// <summary>
+    /// The network the active window belongs to. Menu and toolbar connect/disconnect actions
+    /// always target this single network instead of every configured one. When the active window
+    /// has no network (for example the About page) it falls back to the only configured network,
+    /// and stays empty when several networks exist so the user has to pick one.
+    /// </summary>
+    public NetworkViewModel? SelectedNetwork
+    {
+        get
+        {
+            if (ActiveChannel?.Network is { Client: not null } network)
+            {
+                return network;
+            }
+
+            var candidates = Networks.Where(static n => n.Client is not null).ToList();
+            return candidates.Count == 1 ? candidates[0] : null;
+        }
+    }
+
+    /// <summary>True when at least one configured network can be connected individually.</summary>
+    public bool HasNetworks => Networks.Any(static n => n.Client is not null);
+
     partial void OnActiveChannelChanged(ChannelViewModel? value)
     {
         IsListPage = value?.Kind == ChannelKind.List;
         IsChannelPage = value is { Kind: ChannelKind.Server or ChannelKind.Channel or ChannelKind.Query };
         IsAbout = value?.Kind == ChannelKind.About;
+        OnPropertyChanged(nameof(SelectedNetwork));
 
         foreach (var network in Networks)
         {
@@ -897,23 +927,61 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         return _historyIndex >= _inputHistory.Count ? _historyDraft : _inputHistory[_historyIndex];
     }
 
-    [RelayCommand]
-    private async Task ConnectAll()
+    // Concurrent executions stay allowed so a slow handshake on one network never blocks
+    // connecting or disconnecting another one.
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task ConnectNetwork(NetworkViewModel? network) => ConnectNetworkAsync(network ?? SelectedNetwork);
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task DisconnectNetwork(NetworkViewModel? network) => DisconnectNetworkAsync(network ?? SelectedNetwork);
+
+    /// <summary>
+    /// Single connect/disconnect action: connects the network when it is offline and disconnects
+    /// it when it is online, so the UI only needs one button or menu entry per network.
+    /// </summary>
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task ToggleConnection(NetworkViewModel? network)
     {
+        var target = network ?? SelectedNetwork;
+        return target is { IsConnected: true } ? DisconnectNetworkAsync(target) : ConnectNetworkAsync(target);
+    }
+
+
+    /// <summary>
+    /// Connects a single network. Connecting is always network specific: there is no bulk
+    /// "connect all", so the caller has to say which network should go online.
+    /// </summary>
+    public async Task ConnectNetworkAsync(NetworkViewModel? network)
+    {
+        if (network?.Client is not { } client)
+        {
+            StatusText = _hub.Localizer.Get("connection.selectNetwork");
+            return;
+        }
+
         IsWelcome = false;
 
-        foreach (var network in _hub.Configuration.Networks.Where(static n => n.Enabled))
+        if (!client.IsConnected)
         {
-            var client = _hub.FindClient(network.Name) ?? _hub.AddNetwork(network);
-            if (!client.IsConnected)
-            {
-                await client.ConnectAsync().ConfigureAwait(false);
-            }
+            await client.ConnectAsync().ConfigureAwait(false);
         }
     }
 
-    [RelayCommand]
-    private async Task DisconnectAll() => await _hub.DisconnectAllAsync().ConfigureAwait(false);
+    /// <summary>Disconnects a single network, leaving all other connections untouched.</summary>
+    public async Task DisconnectNetworkAsync(NetworkViewModel? network)
+    {
+        if (network?.Client is not { IsConnected: true } client)
+        {
+            if (network?.Client is null)
+            {
+                StatusText = _hub.Localizer.Get("connection.selectNetwork");
+            }
+
+            return;
+        }
+
+        await client.DisconnectAsync(_hub.Configuration.Identity.QuitMessage).ConfigureAwait(false);
+    }
 
     [RelayCommand]
     private void OpenSettings() => ShowSettingsRequested?.Invoke(this, EventArgs.Empty);
@@ -929,6 +997,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void Quit() => QuitRequested?.Invoke(this, null);
+
+    [RelayCommand]
+    private void ToggleTopicBar() => ShowTopicBar = !ShowTopicBar;
+
+    [RelayCommand]
+    private void ToggleStatusBar() => ShowStatusBar = !ShowStatusBar;
+
+    [RelayCommand]
+    private void ToggleNickList() => ShowNickList = !ShowNickList;
 
     // -----------------------------------------------------------------------------------
     // Nick list context menu
@@ -1001,12 +1078,21 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// Connects the networks that are configured for it. The hub only connects a network when the
+    /// global "connect on start" behaviour and the network's own auto-connect flag are enabled.
+    /// </summary>
     public async Task AutoConnectAsync()
     {
-        if (_hub.Configuration.Behaviour.AutoConnectOnStart)
+        var hasAutoConnect = _hub.Configuration.Behaviour.AutoConnectOnStart &&
+                             _hub.Configuration.Networks.Any(static n => n is { Enabled: true, AutoConnect: true });
+        if (hasAutoConnect)
         {
-            await _hub.ConnectAutoNetworksAsync().ConfigureAwait(false);
+            // Only step aside for the chat surface when something is actually being connected.
+            RunOnUiThread(() => IsWelcome = false);
         }
+
+        await _hub.ConnectAutoNetworksAsync().ConfigureAwait(false);
     }
 
     private static void RunOnUiThread(Action action) =>

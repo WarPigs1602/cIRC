@@ -1,4 +1,11 @@
+using System;
 using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Linq;
+using System.Management;
+using System.Net.NetworkInformation;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using MoonSharp.Interpreter;
 using CIrc.Core.Client;
 using CIrc.Core.Configuration;
@@ -249,6 +256,179 @@ public sealed class LuaEngine : IScriptEngine
     // Internals
     // ---------------------------------------------------------------------------------------
 
+    private static Table BuildSystemInfoTable(Script script)
+    {
+#pragma warning disable CA1416 // Detailed system queries use WMI (Windows-only), guarded by try/catch.
+        var table = new Table(script);
+        var process = Process.GetCurrentProcess();
+        var processUptime = DateTimeOffset.Now - process.StartTime;
+        var systemUptime = TimeSpan.FromMilliseconds(Environment.TickCount64);
+        var entry = Assembly.GetEntryAssembly();
+
+        table["clientVersion"] = (entry ?? typeof(LuaEngine).Assembly).GetName().Version?.ToString() ?? "0.0.0";
+        table["os"] = RuntimeInformation.OSDescription;
+        table["osPlatform"] = Environment.OSVersion.Platform.ToString();
+        table["osVersion"] = Environment.OSVersion.Version.ToString();
+        table["arch"] = RuntimeInformation.OSArchitecture.ToString();
+        table["framework"] = RuntimeInformation.FrameworkDescription;
+        table["clrVersion"] = Environment.Version.ToString();
+        table["processors"] = Environment.ProcessorCount;
+        table["cpuName"] = QueryWmi("SELECT Name FROM Win32_Processor",
+            o => o["Name"]?.ToString()).FirstOrDefault() ?? "Unknown";
+        table["totalRamMB"] = GetTotalRamMB();
+        table["workingSetMB"] = Math.Round(process.WorkingSet64 / 1_048_576.0);
+        table["uptimeSeconds"] = (int)processUptime.TotalSeconds;
+        table["uptime"] = processUptime.ToString(@"d\.hh\:mm\:ss");
+        table["systemUptimeSeconds"] = (int)systemUptime.TotalSeconds;
+        table["systemUptime"] = systemUptime.ToString(@"d\.hh\:mm\:ss");
+        table["installDate"] = GetInstallDate().ToString("yyyy-MM-dd HH:mm:ss");
+        table["computerName"] = Environment.MachineName;
+        table["userName"] = Environment.UserName;
+
+        var gpus = new Table(script);
+        foreach (var line in QueryWmi("SELECT Name, AdapterRAM FROM Win32_VideoController", o =>
+                 {
+                     var name = o["Name"]?.ToString() ?? "GPU";
+                     var ram = o["AdapterRAM"];
+                     if (ram is not null && ulong.TryParse(ram.ToString(), out var bytes) && bytes > 0)
+                     {
+                         name += $" ({bytes / 1_048_576.0 / 1024.0:0.0} GB)";
+                     }
+
+                     return name;
+                 }))
+        {
+            gpus.Append(DynValue.NewString(line));
+        }
+
+        table["gpus"] = gpus;
+
+        var drives = new Table(script);
+        foreach (var line in QueryWmi(
+                     "SELECT DeviceID, Size, FreeSpace FROM Win32_LogicalDisk WHERE DriveType = 3", o =>
+                     {
+                         var id = o["DeviceID"]?.ToString() ?? "?";
+                         if (ulong.TryParse(o["Size"]?.ToString(), out var size) && size > 0)
+                         {
+                             var free = ulong.TryParse(o["FreeSpace"]?.ToString(), out var f) ? f : 0UL;
+                             return $"{id} {free / 1.0 / (1 << 30):0.0}/{size / (1 << 30):0.0} GB " +
+                                    $"({100.0 * free / size:0.0}% free)";
+                         }
+
+                         return $"{id}";
+                     }))
+        {
+            drives.Append(DynValue.NewString(line));
+        }
+
+        table["drives"] = drives;
+
+        var adapters = new Table(script);
+        foreach (var ni in NetworkInterface.GetAllNetworkInterfaces()
+                     .Where(static n => n.OperationalStatus == OperationalStatus.Up))
+        {
+            var addresses = string.Join(", ", ni.GetIPProperties().UnicastAddresses
+                .Where(a => a.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+                .Select(static a => a.Address.ToString()));
+            var speed = ni.Speed > 0 ? $"{ni.Speed / 1_000_000.0:0.0} Mbps" : "n/a";
+            adapters.Append(DynValue.NewString(
+                $"{ni.Name} ({ni.NetworkInterfaceType}) {speed} {ni.GetPhysicalAddress()} {addresses}"));
+        }
+
+        table["networkAdapters"] = adapters;
+
+        var audio = new Table(script);
+        foreach (var line in QueryWmi("SELECT Name FROM Win32_SoundDevice", o => o["Name"]?.ToString()))
+        {
+            audio.Append(DynValue.NewString(line));
+        }
+
+        table["audioDevices"] = audio;
+
+#pragma warning restore CA1416
+
+        return table;
+    }
+
+    private static List<string> QueryWmi(string query, Func<ManagementObject, string?> selector)
+    {
+        var result = new List<string>();
+#pragma warning disable CA1416 // WMI is Windows-only; calls are guarded by a try/catch.
+        try
+        {
+            using var searcher = new ManagementObjectSearcher(query);
+            foreach (ManagementObject obj in searcher.Get())
+            {
+                try
+                {
+                    var line = selector(obj);
+                    if (!string.IsNullOrWhiteSpace(line))
+                    {
+                        result.Add(line);
+                    }
+                }
+                finally
+                {
+                    obj.Dispose();
+                }
+            }
+        }
+        catch
+        {
+            // WMI is only available on Windows; other platforms return no entries.
+        }
+#pragma warning restore CA1416
+
+        return result;
+    }
+
+    private static double? GetTotalRamMB()
+    {
+#pragma warning disable CA1416 // WMI is Windows-only; guarded by a try/catch.
+        var wmi = QueryWmi("SELECT TotalPhysicalMemory FROM Win32_ComputerSystem", o => o["TotalPhysicalMemory"]?.ToString())
+            .FirstOrDefault();
+#pragma warning restore CA1416
+        if (wmi is not null && ulong.TryParse(wmi, out var bytes))
+        {
+            return Math.Round(bytes / 1_048_576.0);
+        }
+
+        // Fallback for Linux.
+        try
+        {
+            var meminfo = File.ReadAllText("/proc/meminfo");
+            var match = System.Text.RegularExpressions.Regex.Match(meminfo, @"MemTotal:\s*(\d+)\s*kB");
+            if (match.Success && double.TryParse(match.Groups[1].Value, out var kb))
+            {
+                return Math.Round(kb / 1024.0);
+            }
+        }
+        catch
+        {
+            // Ignore — memory information is best effort.
+        }
+
+        return null;
+    }
+
+    private static DateTime GetInstallDate()
+    {
+        try
+        {
+            var location = (Assembly.GetEntryAssembly() ?? typeof(LuaEngine).Assembly).Location;
+            if (!string.IsNullOrEmpty(location) && File.Exists(location))
+            {
+                return File.GetCreationTime(location);
+            }
+        }
+        catch
+        {
+            // Ignore and fall back to build/version time.
+        }
+
+        return DateTime.MinValue;
+    }
+
     private LoadedLuaScript? Resolve(string idOrName)
     {
         lock (_gate)
@@ -391,7 +571,10 @@ public sealed class LuaEngine : IScriptEngine
         });
 
         irc["getSetting"] = Callback(args =>
-            DynValue.NewString(hostRef.GetSetting(ArgString(args, 0)) ?? string.Empty));
+        {
+            var value = hostRef.GetSetting(ArgString(args, 0));
+            return value is null ? DynValue.Nil : DynValue.NewString(value);
+        });
 
         irc["setSetting"] = Callback(args =>
         {
@@ -475,6 +658,189 @@ public sealed class LuaEngine : IScriptEngine
             });
 
             return DynValue.Nil;
+        });
+
+        // ------------------------------------------------------------------
+        // Channel / user operations. Each resolves the client for the given
+        // network and forwards to the matching IrcClient command.
+        // ------------------------------------------------------------------
+
+        irc["sendNotice"] = Callback(args =>
+        {
+            if (hostRef.FindClient(ArgString(args, 0)) is { } client)
+            {
+                _ = client.SendNoticeAsync(ArgString(args, 1), ArgString(args, 2));
+            }
+
+            return DynValue.Nil;
+        });
+
+        irc["nick"] = Callback(args =>
+        {
+            if (hostRef.FindClient(ArgString(args, 0)) is { } client)
+            {
+                _ = client.SetNickAsync(ArgString(args, 1));
+            }
+
+            return DynValue.Nil;
+        });
+
+        irc["topic"] = Callback(args =>
+        {
+            if (hostRef.FindClient(ArgString(args, 0)) is { } client)
+            {
+                var channel = ArgString(args, 1);
+                var topic = ArgString(args, 2);
+                _ = string.IsNullOrEmpty(topic) ? client.RequestTopicAsync(channel) : client.SetTopicAsync(channel, topic);
+            }
+
+            return DynValue.Nil;
+        });
+
+        irc["kick"] = Callback(args =>
+        {
+            if (hostRef.FindClient(ArgString(args, 0)) is { } client)
+            {
+                _ = client.KickAsync(ArgString(args, 1), ArgString(args, 2), args.Count > 3 ? ArgString(args, 3) : null);
+            }
+
+            return DynValue.Nil;
+        });
+
+        irc["invite"] = Callback(args =>
+        {
+            if (hostRef.FindClient(ArgString(args, 0)) is { } client)
+            {
+                _ = client.InviteAsync(ArgString(args, 1), ArgString(args, 2));
+            }
+
+            return DynValue.Nil;
+        });
+
+        irc["mode"] = Callback(args =>
+        {
+            if (hostRef.FindClient(ArgString(args, 0)) is { } client)
+            {
+                var extra = new List<string>();
+                for (var i = 3; i < args.Count; i++)
+                {
+                    if (args[i].Type == DataType.String)
+                    {
+                        extra.Add(args[i].String);
+                    }
+                }
+
+                _ = client.SetModeAsync(ArgString(args, 1), ArgString(args, 2), [.. extra]);
+            }
+
+            return DynValue.Nil;
+        });
+
+        irc["away"] = Callback(args =>
+        {
+            if (hostRef.FindClient(ArgString(args, 0)) is { } client)
+            {
+                var message = ArgString(args, 1);
+                _ = client.SetAwayAsync(string.IsNullOrEmpty(message) ? null : message);
+            }
+
+            return DynValue.Nil;
+        });
+
+        irc["whois"] = Callback(args =>
+        {
+            if (hostRef.FindClient(ArgString(args, 0)) is { } client)
+            {
+                _ = client.WhoisAsync(ArgString(args, 1));
+            }
+
+            return DynValue.Nil;
+        });
+
+        irc["ctcp"] = Callback(args =>
+        {
+            if (hostRef.FindClient(ArgString(args, 0)) is { } client)
+            {
+                _ = client.SendCtcpAsync(ArgString(args, 1), ArgString(args, 2), args.Count > 3 ? ArgString(args, 3) : null);
+            }
+
+            return DynValue.Nil;
+        });
+
+        irc["quit"] = Callback(args =>
+        {
+            if (hostRef.FindClient(ArgString(args, 0)) is { } client)
+            {
+                _ = client.QuitAsync(args.Count > 1 ? ArgString(args, 1) : null);
+            }
+
+            return DynValue.Nil;
+        });
+
+        irc["disconnect"] = Callback(args =>
+        {
+            if (hostRef.FindClient(ArgString(args, 0)) is { } client)
+            {
+                _ = client.DisconnectAsync(args.Count > 1 ? ArgString(args, 1) : null);
+            }
+
+            return DynValue.Nil;
+        });
+
+        irc["reconnect"] = Callback(args =>
+        {
+            if (hostRef.FindClient(ArgString(args, 0)) is { } client)
+            {
+                _ = client.ReconnectAsync(args.Count > 1 ? ArgString(args, 1) : null);
+            }
+
+            return DynValue.Nil;
+        });
+
+        // ------------------------------------------------------------------
+        // Introspection helpers.
+        // ------------------------------------------------------------------
+
+        irc["mynick"] = Callback(args =>
+            DynValue.NewString(hostRef.FindClient(ArgString(args, 0))?.Nickname ?? string.Empty));
+
+        irc["isConnected"] = Callback(args =>
+            DynValue.NewBoolean(hostRef.FindClient(ArgString(args, 0))?.IsConnected ?? false));
+
+        irc["systemInfo"] = Callback(_ => DynValue.NewTable(BuildSystemInfoTable(script)));
+
+        irc["channels"] = Callback(args =>
+        {
+            var table = new Table(script);
+            if (hostRef.FindClient(ArgString(args, 0)) is { } client)
+            {
+                foreach (var channel in client.State.JoinedChannels)
+                {
+                    table.Append(DynValue.NewString(channel.Name));
+                }
+            }
+
+            return DynValue.NewTable(table);
+        });
+
+        // ------------------------------------------------------------------
+        // Text formatting helpers (mIRC control codes).
+        // ------------------------------------------------------------------
+
+        irc["bold"] = Callback(args =>
+            DynValue.NewString(CIrc.Core.Formatting.IrcFormatting.Bold(ArgString(args, 0))));
+
+        irc["italic"] = Callback(args =>
+            DynValue.NewString(CIrc.Core.Formatting.IrcFormatting.Italic(ArgString(args, 0))));
+
+        irc["underline"] = Callback(args =>
+            DynValue.NewString(CIrc.Core.Formatting.IrcFormatting.Underline(ArgString(args, 0))));
+
+        irc["color"] = Callback(args =>
+        {
+            var fg = args.Count > 1 && args[1].Type == DataType.Number ? (int)args[1].Number : 0;
+            int? bg = args.Count > 2 && args[2].Type == DataType.Number ? (int)args[2].Number : null;
+            return DynValue.NewString(CIrc.Core.Formatting.IrcFormatting.Colored(ArgString(args, 0), fg, bg));
         });
 
         return irc;

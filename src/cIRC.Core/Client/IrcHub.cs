@@ -222,18 +222,81 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
         return string.IsNullOrEmpty(settings.Username) ? Configuration.Identity.UserName : settings.Username;
     }
 
+    /// <summary>
+    /// Connects exactly one network, creating its client on demand. This is the only way to
+    /// establish a connection: there is deliberately no "connect all" counterpart, so callers
+    /// always have to name the network they want.
+    /// </summary>
+    public async Task<IrcClient?> ConnectNetworkAsync(NetworkConfiguration network)
+    {
+        if (!network.Enabled)
+        {
+            Log(Localizer.Format("connection.networkDisabled", network.Name));
+            return null;
+        }
+
+        var client = FindClient(network.Name) ?? AddNetwork(network);
+        if (!client.IsConnected)
+        {
+            await client.ConnectAsync().ConfigureAwait(false);
+        }
+
+        return client;
+    }
+
+    /// <summary>Connects the configured network with the given name, if it exists.</summary>
+    public async Task<IrcClient?> ConnectNetworkAsync(string networkName)
+    {
+        if (Configuration.FindNetwork(networkName) is { } network)
+        {
+            return await ConnectNetworkAsync(network).ConfigureAwait(false);
+        }
+
+        // No configured network: an already running client (e.g. created by /server host) still counts.
+        var client = FindClient(networkName);
+        if (client is null)
+        {
+            Log(Localizer.Format("connection.networkUnknown", networkName));
+            return null;
+        }
+
+        if (!client.IsConnected)
+        {
+            await client.ConnectAsync().ConfigureAwait(false);
+        }
+
+        return client;
+    }
+
+    /// <summary>
+    /// Connects only the networks that are explicitly configured for it: the global
+    /// "connect on start" behaviour must be enabled and the network itself must have
+    /// auto-connect switched on. Every other network stays offline until the user
+    /// connects it individually.
+    /// </summary>
     public async Task ConnectAutoNetworksAsync()
     {
-        foreach (var network in Configuration.Networks.Where(static n => n is { Enabled: true, AutoConnect: true }))
+        if (!Configuration.Behaviour.AutoConnectOnStart)
         {
-            var client = FindClient(network.Name) ?? AddNetwork(network);
-            if (!client.IsConnected)
-            {
-                await client.ConnectAsync().ConfigureAwait(false);
-            }
+            return;
+        }
+
+        foreach (var network in Configuration.Networks.Where(static n => n is { Enabled: true, AutoConnect: true }).ToList())
+        {
+            await ConnectNetworkAsync(network).ConfigureAwait(false);
         }
     }
 
+    /// <summary>Disconnects a single network without touching the other connections.</summary>
+    public async Task DisconnectNetworkAsync(string networkName, string? quitMessage = null)
+    {
+        if (FindClient(networkName) is { IsConnected: true } client)
+        {
+            await client.DisconnectAsync(quitMessage ?? Configuration.Identity.QuitMessage).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Disconnects every client. Reserved for shutting the application down.</summary>
     public async Task DisconnectAllAsync(string? quitMessage = null)
     {
         foreach (var client in _clients.ToList())
@@ -543,6 +606,15 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
 
     private void OnCtcpReceived(IrcClient client, CtcpEventArgs args)
     {
+        Dispatch(new ScriptEvent(ScriptEvents.Ctcp)
+            .With("network", client.NetworkName)
+            .With("sender", args.SenderNick)
+            .With("target", args.Target)
+            .With("channel", args.Channel?.Name)
+            .With("command", args.Command)
+            .With("arguments", args.Arguments)
+            .With("reply", args.IsReply));
+
         // Replies are shown in the window the exchange happened in; requests in the sender's window.
         var windowTarget = args.Channel is not null ? args.Target : args.SenderNick;
         var text = args.IsReply
@@ -728,6 +800,8 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
 
     private void TickEngines()
     {
+        Dispatch(new ScriptEvent(ScriptEvents.Tick));
+
         foreach (var engine in _engines)
         {
             try

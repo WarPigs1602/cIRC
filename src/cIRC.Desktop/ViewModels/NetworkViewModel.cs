@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Threading.Tasks;
 using System.Windows.Input;
 using CIrc.Core.Client;
 using CIrc.Core.Localization;
@@ -29,6 +30,15 @@ public sealed partial class NetworkViewModel : ObservableObject
 
     public string Name { get; }
 
+    /// <summary>True when this entry is backed by a real network client (not the placeholder node).</summary>
+    public bool HasClient => Client is not null;
+
+    /// <summary>True while this single network can be connected.</summary>
+    public bool CanConnect => HasClient && !IsConnected;
+
+    /// <summary>True while this single network can be disconnected.</summary>
+    public bool CanDisconnect => HasClient && IsConnected;
+
     public ObservableCollection<ChannelViewModel> Channels { get; } = new();
 
     public ChannelViewModel ServerChannel { get; }
@@ -38,6 +48,12 @@ public sealed partial class NetworkViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isConnected;
+
+    partial void OnIsConnectedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanConnect));
+        OnPropertyChanged(nameof(CanDisconnect));
+    }
 
     [ObservableProperty]
     private bool _isRegistered;
@@ -98,4 +114,12 @@ public sealed partial class NetworkViewModel : ObservableObject
 
     public ChannelViewModel? FindChannel(string name) =>
         Channels.FirstOrDefault(c => c.Kind == ChannelKind.Channel && c.Name == name);
+
+    // The connect/disconnect logic lives in the main view model so the tree context menu, the
+    // File menu, the toolbar and the welcome page all take exactly the same network specific path.
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task ConnectNetwork() => _owner.ConnectNetworkAsync(this);
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task DisconnectNetwork() => _owner.DisconnectNetworkAsync(this);
 }

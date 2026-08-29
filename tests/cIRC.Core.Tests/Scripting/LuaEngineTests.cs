@@ -70,6 +70,83 @@ public class LuaEngineTests
         Assert.False(engine.Dispatch(new ScriptEvent(ScriptEvents.Message).With("text", "x")));
     }
 
+    [Fact]
+    public void All_Sample_Scripts_Load_And_Register_Commands()
+    {
+        var samples = FindSamplesDirectory();
+        Assert.True(Directory.Exists(samples), "samples directory should exist");
+
+        var host = new FakeHost();
+        var engine = new LuaEngine();
+        engine.Initialise(host);
+
+        foreach (var file in Directory.EnumerateFiles(samples, "*.lua"))
+        {
+            var script = engine.Load(file);
+            Assert.False(string.IsNullOrEmpty(script.Name), $"script {Path.GetFileName(file)} should have a name");
+        }
+
+        // Different scripts registered distinct commands; at least the sample set is present.
+        var names = host.RegisteredCommands.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Assert.Contains("hello", names);
+        Assert.Contains("kick", names);
+        Assert.Contains("note", names);
+    }
+
+    [Fact]
+    public void New_Api_Functions_Are_Callable()
+    {
+        var host = new FakeHost();
+        var engine = new LuaEngine();
+        engine.Initialise(host);
+
+        // Each call must resolve a client (FakeHost returns null) without throwing.
+        var code = string.Join("\n", new[]
+        {
+            "irc.sendNotice(nil, 'a', 'b')",
+            "irc.nick(nil, 'neo')",
+            "irc.topic(nil, '#c', 't')",
+            "irc.kick(nil, '#c', 'bob', 'bye')",
+            "irc.invite(nil, 'bob', '#c')",
+            "irc.mode(nil, '#c', '+b', '*!*@*')",
+            "irc.away(nil, 'brb')",
+            "irc.whois(nil, 'bob')",
+            "irc.ctcp(nil, 'bob', 'PING', '1')",
+            "irc.quit(nil, 'bye')",
+            "irc.disconnect(nil, 'bye')",
+            "irc.reconnect(nil, 'bye')",
+            "local n = irc.mynick(nil)",
+            "local c = irc.isConnected(nil)",
+            "local t = irc.channels(nil)",
+            "local b = irc.bold('x')",
+            "local i = irc.italic('x')",
+            "local u = irc.underline('x')",
+            "local col = irc.color('x', 4, 2)",
+            "irc.print(nil, nil, tostring(#t) .. b .. i .. u .. col)",
+        });
+
+        var file = WriteScript(code);
+        var script = engine.Load(file);
+        Assert.False(string.IsNullOrEmpty(script.Name));
+    }
+
+    private static string FindSamplesDirectory()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            var candidate = Path.Combine(dir.FullName, "samples");
+            if (Directory.Exists(candidate))
+            {
+                return candidate;
+            }
+
+            dir = dir.Parent;
+        }
+
+        return Path.Combine(AppContext.BaseDirectory, "samples");
+    }
+
     private static string WriteScript(string code)
     {
         var file = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".lua");
@@ -80,6 +157,8 @@ public class LuaEngineTests
     private sealed class FakeHost : IScriptHost
     {
         public List<string> Prints { get; } = [];
+
+        public List<string> RegisteredCommands { get; } = [];
 
         public ILocalizer Localizer => new JsonLocalizer("en");
 
@@ -107,6 +186,7 @@ public class LuaEngineTests
 
         public void RegisterCommand(string scriptId, string name, string? description, ScriptCommandHandler handler)
         {
+            RegisteredCommands.Add(name);
         }
 
         public void UnregisterCommands(string scriptId)

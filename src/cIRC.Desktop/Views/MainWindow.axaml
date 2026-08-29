@@ -29,53 +29,130 @@
         </Animation>
       </Style.Animations>
     </Style>
+
+    <Style Selector="Button.toolbar">
+      <Setter Property="Padding" Value="8,4"/>
+      <Setter Property="Margin" Value="2,0"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="CornerRadius" Value="3"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.toolbar:pointerover">
+      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundListLowBrush}"/>
+    </Style>
+
+    <Style Selector="Path.tbIcon">
+      <Setter Property="Width" Value="16"/>
+      <Setter Property="Height" Value="16"/>
+      <Setter Property="Stretch" Value="Uniform"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="Stroke" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
+      <Setter Property="StrokeThickness" Value="1.5"/>
+      <Setter Property="Fill" Value="Transparent"/>
+    </Style>
+
+    <Style Selector="Separator.toolbar">
+      <Setter Property="Width" Value="1"/>
+      <Setter Property="Height" Value="22"/>
+      <Setter Property="Margin" Value="4,0"/>
+      <Setter Property="Background" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
+    </Style>
   </Window.Styles>
 
   <Grid RowDefinitions="Auto,Auto,*,Auto">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="220"/>
       <ColumnDefinition Width="*"/>
-      <ColumnDefinition Width="{Binding ActiveChannel.ShowNickListForChannel, Converter={x:Static views:Converters.NickListColumnWidth}}"/>
+      <ColumnDefinition>
+        <ColumnDefinition.Width>
+          <MultiBinding Converter="{x:Static views:Converters.NickListColumnWidthMulti}">
+            <Binding Path="ActiveChannel.ShowNickListForChannel"/>
+            <Binding Path="ShowNickList"/>
+          </MultiBinding>
+        </ColumnDefinition.Width>
+      </ColumnDefinition>
     </Grid.ColumnDefinitions>
     <!-- Menu bar -->
         <Menu Grid.Row="0" Grid.ColumnSpan="3" Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}">
-      <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.file]}">
-        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.networkConnect]}" Command="{Binding ConnectAllCommand}"/>
-        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.networkDisconnect]}" Command="{Binding DisconnectAllCommand}"/>
+      <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.file]}"
+                SubmenuOpened="OnFileMenuOpened">
+        <!-- One combined network entry: each sub-item shows connect or disconnect depending on status. -->
+        <MenuItem x:Name="NetworkMenu" Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.network]}"/>
         <Separator/>
         <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.toolsSettings]}" Command="{Binding OpenSettingsCommand}"/>
         <Separator/>
         <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.quit]}" Command="{Binding QuitCommand}"/>
       </MenuItem>
       <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.edit]}">
-        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.copy]}" InputGesture="Ctrl+C"/>
-        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.selectAll]}" InputGesture="Ctrl+A"/>
+        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.copy]}" InputGesture="Ctrl+C" Click="OnCopySelectionClick"/>
+        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.selectAll]}" InputGesture="Ctrl+A" Click="OnSelectAllClick"/>
         <Separator/>
-        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.clearScrollback]}"/>
+        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.clearScrollback]}" Click="OnClearScrollbackClick"/>
       </MenuItem>
       <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.view]}">
-        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.viewNickList]}" InputGesture="Ctrl+Shift+N"/>
-        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.viewTopicBar]}" InputGesture="Ctrl+Shift+T"/>
-        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.statusBar]}" InputGesture="Ctrl+Shift+S"/>
-        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.colorPalette]}" InputGesture="Shift+Alt+C"/>
+        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.viewNickList]}" InputGesture="Ctrl+Shift+N" Command="{Binding ToggleNickListCommand}"/>
+        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.viewTopicBar]}" InputGesture="Ctrl+Shift+T" Command="{Binding ToggleTopicBarCommand}"/>
+        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.statusBar]}" InputGesture="Ctrl+Shift+S" Command="{Binding ToggleStatusBarCommand}"/>
+        <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.colorPalette]}" InputGesture="Shift+Alt+C" Click="OnColorPaletteMenuClick"/>
       </MenuItem>
          <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.tools]}">
            <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.toolsScripts]}" Command="{Binding OpenScriptEditorCommand}"/>
            <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.loadScripts]}" Command="{Binding LoadScriptsCommand}"/>
            <Separator/>
-           <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.ignoreList]}"/>
-           <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.aliases]}"/>
-         </MenuItem>
+            <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.ignoreList]}" Command="{Binding OpenSettingsCommand}"/>
+          </MenuItem>
     </Menu>
 
     <!-- Toolbar -->
-    <DockPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="4" Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
-      <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[button.connect]}" Command="{Binding ConnectAllCommand}" Margin="2,0" Padding="8,3"/>
-      <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[button.disconnect]}" Command="{Binding DisconnectAllCommand}" Margin="2,0" Padding="8,3"/>
-      <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.toolsSettings]}" Command="{Binding OpenSettingsCommand}" Margin="2,0" Padding="8,3"/>
-      <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.loadScripts]}" Command="{Binding LoadScriptsCommand}" Margin="2,0" Padding="8,3"/>
-      <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.quit]}" Command="{Binding QuitCommand}" Margin="2,0" Padding="8,3" HorizontalAlignment="Right"/>
-    </DockPanel>
+    <Border Grid.Row="1" Grid.ColumnSpan="3" Margin="0,2" Padding="2"
+            Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}">
+      <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <!-- Single connect/disconnect button: its icon and tooltip follow the selected network's status. -->
+        <Button Classes="toolbar" Command="{Binding ToggleConnectionCommand}" CommandParameter="{Binding SelectedNetwork}"
+                ToolTip.Tip="{Binding SelectedNetwork.IsConnected, Converter={x:Static views:Converters.ConnectionActionLabel}, FallbackValue={Binding Source={x:Static ui:Tr.Instance}, Path=[menu.networkConnect]}}">
+          <Grid>
+            <Path Classes="tbIcon" Stroke="#3fb950" Data="M7 9l-2 2a2.5 2.5 0 1 1-3-3l2-2a2.5 2.5 0 0 1 3 3 M9 7l2-2a2.5 2.5 0 1 1 3 3l-2 2a2.5 2.5 0 0 1-3-3"
+                  IsVisible="{Binding SelectedNetwork.IsConnected, Converter={x:Static views:Converters.InverseBool}, FallbackValue=True}"/>
+            <Path Classes="tbIcon" Stroke="#f85149" Data="M7 9l-2 2a2.5 2.5 0 1 1-3-3l2-2a2.5 2.5 0 0 1 3 3 M9 7l2-2a2.5 2.5 0 1 1 3 3l-2 2a2.5 2.5 0 0 1-3-3 M3 3l10 10"
+                  IsVisible="{Binding SelectedNetwork.IsConnected, FallbackValue=False}"/>
+          </Grid>
+        </Button>
+
+        <Separator Classes="toolbar"/>
+
+        <Button Classes="toolbar" Command="{Binding OpenSettingsCommand}" ToolTip.Tip="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.toolsSettings]}">
+          <Path Classes="tbIcon" Stroke="#58a6ff" Data="M8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M8 1v3 M8 12v3 M1 8h3 M12 8h3 M3 3l2 2 M11 11l2 2 M13 3l-2 2 M5 11l-2 2"/>
+        </Button>
+        <Button Classes="toolbar" Command="{Binding OpenScriptEditorCommand}" ToolTip.Tip="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.toolsScripts]}">
+          <Path Classes="tbIcon" Stroke="#bc8cff" Data="M5 5l-3 3 3 3 M11 5l3 3-3 3"/>
+        </Button>
+        <Button Classes="toolbar" Command="{Binding LoadScriptsCommand}" ToolTip.Tip="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.loadScripts]}">
+          <Path Classes="tbIcon" Stroke="#39c5cf" Data="M8 2v8 M4 7l4 4 4-4 M3 14h10"/>
+        </Button>
+
+        <Separator Classes="toolbar"/>
+
+        <Button Classes="toolbar" Command="{Binding ToggleNickListCommand}" ToolTip.Tip="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.viewNickList]}">
+          <Path Classes="tbIcon" Stroke="#d29922" Data="M8 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z M3 14a5 5 0 0 1 10 0"/>
+        </Button>
+        <Button Classes="toolbar" Command="{Binding ToggleTopicBarCommand}" ToolTip.Tip="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.viewTopicBar]}">
+          <Path Classes="tbIcon" Stroke="#58a6ff" Data="M3 5h10 M3 8h10 M3 11h7"/>
+        </Button>
+        <Button Classes="toolbar" Command="{Binding ToggleStatusBarCommand}" ToolTip.Tip="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.statusBar]}">
+          <Path Classes="tbIcon" Stroke="#8b949e" Data="M3 7h10 M3 10h7 M2 13h12"/>
+        </Button>
+
+        <Separator Classes="toolbar"/>
+
+        <Button Classes="toolbar" Command="{Binding QuitCommand}" ToolTip.Tip="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.quit]}">
+          <Path Classes="tbIcon" Stroke="#f85149" Data="M8 3a5 5 0 1 0 0 10 5 5 0 0 0 0-10z M8 6v4"/>
+        </Button>
+      </WrapPanel>
+    </Border>
 
     <!-- Network / channel tree (nested list boxes) -->
         <Border Grid.Row="2" Grid.Column="0" Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" Margin="2">
@@ -101,6 +178,16 @@
           <DataTemplate x:DataType="vm:NetworkViewModel">
             <StackPanel Margin="2">
               <StackPanel Orientation="Horizontal" Spacing="4">
+                <StackPanel.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.networkConnect]}"
+                              Command="{Binding ConnectNetworkCommand}"
+                              IsVisible="{Binding CanConnect}"/>
+                    <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.networkDisconnect]}"
+                              Command="{Binding DisconnectNetworkCommand}"
+                              IsVisible="{Binding CanDisconnect}"/>
+                  </ContextMenu>
+                </StackPanel.ContextMenu>
                 <TextBlock Text="{Binding Name}" FontWeight="Bold"/>
                 <TextBlock Text="{Binding Status}" Foreground="Gray" FontSize="11"/>
                 <TextBlock Text="{Binding UnreadCount}" Foreground="#ffcc00" FontSize="11"

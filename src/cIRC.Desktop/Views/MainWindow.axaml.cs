@@ -189,7 +189,49 @@ public partial class MainWindow : Window
             vm.ShowScriptEditorRequested += (_, _) => OpenScriptEditor();
             vm.QuitRequested += (_, _) => Close();
             vm.PropertyChanged += OnViewModelPropertyChanged;
+            vm.Networks.CollectionChanged += (_, _) => Dispatcher.UIThread.Post(RebuildNetworkMenu);
+            RebuildNetworkMenu();
         }
+    }
+
+    private void OnFileMenuOpened(object? sender, RoutedEventArgs e) => RebuildNetworkMenu();
+
+    /// <summary>
+    /// Fills the combined Network submenu with one entry per configured network. The label follows
+    /// the network's status, so a single entry is enough to connect or disconnect it.
+    /// </summary>
+    private void RebuildNetworkMenu()
+    {
+        if (ViewModel is not { } vm)
+        {
+            return;
+        }
+
+        var items = new List<Control>();
+
+        foreach (var network in vm.Networks.Where(static n => n.HasClient))
+        {
+            var label = (network.IsConnected
+                ? vm.Localizer.Get("menu.networkDisconnect")
+                : vm.Localizer.Get("menu.networkConnect")) + " " + network.Name;
+
+            items.Add(new MenuItem
+            {
+                Header = label,
+                Command = vm.ToggleConnectionCommand,
+                CommandParameter = network,
+            });
+        }
+
+        if (items.Count == 0)
+        {
+            items.Add(new MenuItem { Header = vm.Localizer.Get("menu.networkNoneConfigured"), IsEnabled = false });
+        }
+
+        items.Add(new Separator());
+        items.Add(new MenuItem { Header = vm.Localizer.Get("menu.networkManage"), Command = vm.OpenSettingsCommand });
+
+        NetworkMenu.ItemsSource = items;
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -320,6 +362,20 @@ public partial class MainWindow : Window
     private void OnSelectAllClick(object? sender, RoutedEventArgs e)
     {
         ChatBox.SelectAll();
+    }
+
+    private void OnClearScrollbackClick(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel?.ActiveChannel is { } channel && channel.Messages is System.Collections.IList list)
+        {
+            list.Clear();
+        }
+    }
+
+    private void OnColorPaletteMenuClick(object? sender, RoutedEventArgs e)
+    {
+        InputBox.Focus();
+        InsertColorMenu(InputBox);
     }
 
     private async void OnNickContextMenuClick(object? sender, RoutedEventArgs e)
@@ -541,22 +597,32 @@ public partial class MainWindow : Window
         var popup = new ColorPalettePopup(tb);
         popup.ColorSelected += (_, colorIndex) =>
         {
-            var code = IrcControlCodes.Color;
-            var colorCode = colorIndex.ToString("D2");
-            var start = tb.CaretIndex;
-            var text = tb.Text ?? "";
-            var before = text[..start];
-            var after = text[start..];
-            tb.Text = $"{before}{code}{colorCode}{after}";
-            tb.CaretIndex = start + 3;
+            InsertColorCode(tb, colorIndex);
             popup.Close();
         };
         popup.Show(this);
     }
 
+    private static void InsertColorCode(TextBox tb, int colorIndex)
+    {
+        var code = IrcControlCodes.Color;
+        var colorCode = colorIndex.ToString("D2");
+        var start = tb.CaretIndex;
+        var text = tb.Text ?? "";
+        var before = text[..start];
+        var after = text[start..];
+        tb.Text = $"{before}{code}{colorCode}{after}";
+        tb.CaretIndex = start + 3;
+    }
+
     private async void OpenScriptEditor()
     {
-        var editor = new ScriptEditorWindow();
+        if (ViewModel is not { } vm)
+        {
+            return;
+        }
+
+        var editor = new ScriptEditorWindow(vm.Hub);
         await editor.ShowDialog(this);
     }
 
@@ -602,21 +668,5 @@ public partial class MainWindow : Window
                               !string.IsNullOrWhiteSpace(appearance.EmojiFontFamily)
             ? new FontFamily($"{appearance.EmojiFontFamily}, {appearance.FontFamily}")
             : fontFamily;
-    }
-
-    private void OnColorSelected(object? sender, int colorIndex)
-    {
-        if (sender is Views.ColorPalette)
-        {
-            var code = IrcControlCodes.Color;
-            var colorCode = colorIndex.ToString("D2");
-            var tb = InputBox;
-            var start = tb.CaretIndex;
-            var text = tb.Text ?? "";
-            var before = text[..start];
-            var after = text[start..];
-            tb.Text = $"{before}{code}{colorCode}{after}";
-            tb.CaretIndex = start + 3;
-        }
     }
 }

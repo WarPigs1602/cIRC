@@ -315,17 +315,6 @@ public sealed partial class IrcClient
         return SendRawAsync("MONITOR C");
     }
 
-    /// <summary>Sends a typing indicator via TAGMSG (client-only tags).</summary>
-    public Task SendTypingAsync(string target, string state = "active")
-    {
-        if (!State.Capabilities.IsEnabled(CapabilityNames.MessageTags))
-        {
-            return Task.CompletedTask;
-        }
-
-        return SendRawAsync($"@+typing={state} TAGMSG {target}");
-    }
-
     /// <summary>Sends a reaction to a message using client-only tags.</summary>
     public Task SendReactionAsync(string target, string messageId, string reaction)
     {

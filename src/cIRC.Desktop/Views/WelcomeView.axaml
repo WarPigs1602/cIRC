@@ -59,9 +59,33 @@
                    Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
       </StackPanel>
 
+      <!-- One button per configured network: connecting is always network specific. -->
+      <StackPanel Spacing="8" HorizontalAlignment="Center">
+        <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[welcome.connectNetwork]}"
+                   FontSize="16" FontWeight="Bold" HorizontalAlignment="Center"
+                   Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        <ItemsControl ItemsSource="{Binding Networks}" HorizontalAlignment="Center"
+                      IsVisible="{Binding HasNetworks}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel Orientation="Horizontal" HorizontalAlignment="Center" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Button Content="{Binding Name}" Command="{Binding ConnectNetworkCommand}"
+                      IsEnabled="{Binding CanConnect}" IsVisible="{Binding HasClient}"
+                      Margin="4" Padding="16,8" FontSize="14" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[welcome.noNetworks]}"
+                   FontSize="14" TextWrapping="Wrap" HorizontalAlignment="Center" TextAlignment="Center"
+                   Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}"
+                   IsVisible="{Binding HasNetworks, Converter={x:Static ui:Converters.InverseBool}}" />
+      </StackPanel>
+
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="12" Margin="4,8,4,4">
-        <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[welcome.connectAll]}"
-                Command="{Binding ConnectAllCommand}" Padding="18,8" FontSize="14" />
         <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.toolsSettings]}"
                 Command="{Binding OpenSettingsCommand}" Padding="18,8" FontSize="14" />
         <Button Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[welcome.dismiss]}"
