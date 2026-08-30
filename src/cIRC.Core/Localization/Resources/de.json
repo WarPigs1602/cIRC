@@ -8,6 +8,7 @@
     "file": "Datei",
     "edit": "Bearbeiten",
     "copy": "Kopieren",
+    "copyAll": "Alles kopieren",
     "selectAll": "Alles auswählen",
     "clearScrollback": "Verlauf löschen",
     "statusBar": "Statusleiste",
@@ -114,7 +115,9 @@
     "contextMode": "Modus {0}",
     "contextKick": "Kicken",
     "contextBan": "Bannen",
-    "contextIgnore": "Ignorieren"
+    "contextIgnore": "Ignorieren",
+    "contextOpenUrl": "URL öffnen",
+    "contextCopyUrl": "URL kopieren"
   },
   "topic": {
     "none": "Kein Thema gesetzt",
@@ -310,6 +313,7 @@
     "expandShortcodes": ":Kurzcodes: beim Senden ersetzen",
     "normaliseEmoji": "Farbige Emoji-Darstellung erzwingen",
     "showTimestamps": "Zeitstempel anzeigen",
+    "clickableUrls": "Links klickbar machen",
     "timestampFormat": "Zeitstempelformat",
     "colorNicknames": "Nicknamen einfärben",
     "showNickList": "Nickliste anzeigen",

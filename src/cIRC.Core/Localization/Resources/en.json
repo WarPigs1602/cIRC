@@ -8,6 +8,7 @@
     "file": "File",
     "edit": "Edit",
     "copy": "Copy",
+    "copyAll": "Copy All",
     "selectAll": "Select All",
     "clearScrollback": "Clear Scrollback",
     "statusBar": "Status Bar",
@@ -114,7 +115,9 @@
     "contextMode": "Mode {0}",
     "contextKick": "Kick",
     "contextBan": "Ban",
-    "contextIgnore": "Ignore"
+    "contextIgnore": "Ignore",
+    "contextOpenUrl": "Open URL",
+    "contextCopyUrl": "Copy URL"
   },
   "topic": {
     "none": "No topic set",
@@ -310,6 +313,7 @@
     "expandShortcodes": "Expand :shortcodes: when sending",
     "normaliseEmoji": "Force colour emoji presentation",
     "showTimestamps": "Show timestamps",
+    "clickableUrls": "Make links clickable",
     "timestampFormat": "Timestamp format",
     "colorNicknames": "Colour nicknames",
     "showNickList": "Show nick list",

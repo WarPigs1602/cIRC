@@ -255,14 +255,7 @@
                             FontSize="13" FontFamily="Consolas, monospace"
                             Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}" Padding="4,2"
                             Background="Transparent" Cursor="IBeam"
-                            SelectionBrush="#264f78" SelectionForegroundBrush="#ffffff">
-            <views:IrcChatBox.ContextMenu>
-              <ContextMenu>
-                <MenuItem Header="Copy" Click="OnCopySelectionClick"/>
-                <MenuItem Header="Copy All" Click="OnCopyAllClick"/>
-                <MenuItem Header="Select All" Click="OnSelectAllClick"/>
-              </ContextMenu>
-            </views:IrcChatBox.ContextMenu>
+                             SelectionBrush="#264f78" SelectionForegroundBrush="#ffffff">
           </views:IrcChatBox>
         </ScrollViewer>
 

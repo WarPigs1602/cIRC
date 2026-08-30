@@ -180,6 +180,7 @@
               <StackPanel Spacing="6">
                 <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.showTimestamps]}" IsChecked="{Binding Appearance.ShowTimestamps}"/>
                 <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.colorNicknames]}" IsChecked="{Binding Appearance.ColorNicknames}"/>
+                <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.clickableUrls]}" IsChecked="{Binding Appearance.HighlightUrls}"/>
                 <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.showNickList]}" IsChecked="{Binding Appearance.ShowNickList}"/>
                 <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.showTopicBar]}" IsChecked="{Binding Appearance.ShowTopicBar}"/>
                 <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.showJoinPart]}" IsChecked="{Binding Appearance.ShowJoinPartQuit}"/>

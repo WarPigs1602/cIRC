@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Data;
@@ -7,9 +9,11 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using CIrc.Core.Configuration;
 using CIrc.Core.Formatting;
 using CIrc.Core.Irc;
@@ -44,11 +48,24 @@ public sealed class IrcChatBox : SelectableTextBlock
     }
 
     private readonly Dictionary<Run, NickViewModel> _nickRuns = new();
+    private readonly Dictionary<Run, Uri> _urlRuns = new();
+    private readonly ContextMenu _contextMenu;
+    private Point _lastPointer;
 
     public IrcChatBox()
     {
-        PointerPressed += OnBoxPointerPressed;
+        // Register as a tunnel handler so this runs *before* the base SelectableTextBlock
+        // OnPointerPressed, which otherwise marks the event handled and starts a text selection,
+        // preventing link/nick handling from ever executing.
+        AddHandler(PointerPressedEvent, OnBoxPointerPressed, RoutingStrategies.Tunnel);
         PointerMoved += OnBoxPointerMoved;
+
+        // Single context menu, opened by the framework on right-click release. Its contents are
+        // built dynamically (nick actions / link actions) in OnContextMenuOpening based on the
+        // point that was right-clicked.
+        _contextMenu = new ContextMenu();
+        _contextMenu.Opening += OnContextMenuOpening;
+        ContextMenu = _contextMenu;
     }
 
     static IrcChatBox()
@@ -94,6 +111,7 @@ public sealed class IrcChatBox : SelectableTextBlock
     {
         Inlines!.Clear();
         _nickRuns.Clear();
+        _urlRuns.Clear();
 
         if (Messages is not null)
         {
@@ -177,30 +195,29 @@ public sealed class IrcChatBox : SelectableTextBlock
 
     private void OnBoxPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(this).Properties.IsRightButtonPressed)
+        _lastPointer = e.GetPosition(this);
+
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
+            var uri = IrcTextBlock.HitTestUri(this, _urlRuns, _lastPointer);
+            if (uri is not null)
+            {
+                e.Handled = true;
+                IrcTextBlock.OpenUri(this, uri);
+            }
+
             return;
         }
 
-        var vm = HitTestNick(e.GetPosition(this));
-        if (vm is null)
-        {
-            return;
-        }
-
-        e.Handled = true;
-        var menu = new ContextMenu
-        {
-            ItemsSource = NickActions.BuildContextMenuItems(new List<NickViewModel> { vm }),
-        };
-        menu.PlacementTarget = this;
-        menu.Placement = PlacementMode.Pointer;
-        menu.Open();
+        // Right button: don't open a menu here. The framework raises ContextRequested on pointer
+        // release, which opens the single ContextMenu assigned to this control; its items are built
+        // dynamically in OnContextMenuOpening based on the right-clicked point recorded above.
     }
 
     private void OnBoxPointerMoved(object? sender, PointerEventArgs e)
     {
-        var vm = HitTestNick(e.GetPosition(this));
+        var point = e.GetPosition(this);
+        var vm = HitTestNick(point);
         if (vm is not null)
         {
             ToolTip.SetTip(this, vm.HoverInfo);
@@ -211,6 +228,79 @@ public sealed class IrcChatBox : SelectableTextBlock
         {
             ToolTip.SetIsOpen(this, false);
         }
+
+        Cursor = vm is not null || IrcTextBlock.HitTestUri(this, _urlRuns, point) is not null
+            ? new Cursor(StandardCursorType.Hand)
+            : null;
+    }
+
+    /// <summary>Builds the context-menu contents for the right-clicked point: nick actions when a nick
+    /// was hit, URL actions ("Open URL" / "Copy URL") when a link was hit, plus the standard text
+    /// actions (Copy / Copy All / Select All) for any right-click.</summary>
+    private void OnContextMenuOpening(object? sender, CancelEventArgs e)
+    {
+        var items = new List<Control>();
+        var vm = HitTestNick(_lastPointer);
+        var uri = IrcTextBlock.HitTestUri(this, _urlRuns, _lastPointer);
+
+        if (vm is not null)
+        {
+            items.AddRange(NickActions.BuildContextMenuItems(new List<NickViewModel> { vm }));
+        }
+        else if (uri is not null)
+        {
+            items.Add(MakeMenuItem(Tr.Instance.Get("nicklist.contextOpenUrl"), () => IrcTextBlock.OpenUri(this, uri)));
+            items.Add(MakeMenuItem(Tr.Instance.Get("nicklist.contextCopyUrl"), () => CopyText(uri.ToString())));
+        }
+        else
+        {
+            items.Add(MakeMenuItem(Tr.Instance.Get("menu.copy"), CopySelectionOrAll));
+            items.Add(MakeMenuItem(Tr.Instance.Get("menu.copyAll"), CopyAllMessages));
+            items.Add(MakeMenuItem(Tr.Instance.Get("menu.selectAll"), () => SelectAll()));
+        }
+
+        _contextMenu.ItemsSource = items;
+    }
+
+    private static MenuItem MakeMenuItem(string header, Action onActivate)
+    {
+        var item = new MenuItem { Header = header };
+        item.Click += (_, _) => onActivate();
+        return item;
+    }
+
+    private void CopyText(string text)
+    {
+        if (TopLevel.GetTopLevel(this) is { } tl)
+        {
+            _ = tl.Clipboard?.SetTextAsync(text);
+        }
+    }
+
+    private void CopySelectionOrAll()
+    {
+        var selected = SelectedText;
+        if (!string.IsNullOrEmpty(selected))
+        {
+            CopyText(selected);
+        }
+        else
+        {
+            CopyAllMessages();
+        }
+    }
+
+    private void CopyAllMessages()
+    {
+        if (Messages is not { } messages)
+        {
+            return;
+        }
+
+        var all = string.Join(
+            Environment.NewLine,
+            messages.Select(m => $"[{m.Timestamp.ToLocalTime():HH:mm:ss}] {(m.Sender is not null ? $"<{m.Sender}> " : "")}{m.Text}"));
+        CopyText(all);
     }
 
     private NickViewModel? HitTestNick(Point point)
@@ -241,6 +331,10 @@ public sealed class IrcChatBox : SelectableTextBlock
 
                 offset += len;
             }
+            else if (inline is LineBreak)
+            {
+                offset += Environment.NewLine.Length;
+            }
         }
 
         return null;
@@ -270,8 +364,9 @@ public sealed class IrcChatBox : SelectableTextBlock
     private static readonly Regex NickTokenRegex = new(@"[\w\-]+", RegexOptions.Compiled);
 
     /// <summary>
-    /// Renders the message body, turning any word that matches a channel member into a clickable
-    /// <see cref="NickControl"/> while leaving the surrounding formatting intact.
+    /// Renders the message body, turning any http(s)/www URL into a clickable link and any word that
+    /// matches a channel member into a clickable <see cref="NickControl"/>, while leaving the surrounding
+    /// IRC formatting intact.
     /// </summary>
     private void AppendSegmentsWithNicks(InlineCollection inlines, string? text, ChannelViewModel? channel)
     {
@@ -298,40 +393,91 @@ public sealed class IrcChatBox : SelectableTextBlock
 
             if (nickSet is null || comparer is null)
             {
-                IrcTextBlock.AppendStyledText(inlines, segment, segment.Text, appearance);
+                IrcTextBlock.AppendUrlOrText(inlines, segment, segment.Text, appearance, this, _urlRuns);
                 continue;
             }
 
             var content = segment.Text;
             var index = 0;
-            foreach (Match match in NickTokenRegex.Matches(content))
+            foreach (Match urlMatch in IrcTextBlock.UrlRegex.Matches(content))
             {
-                if (match.Index > index)
+                if (urlMatch.Index > index)
                 {
-                    IrcTextBlock.AppendStyledText(inlines, segment, content.Substring(index, match.Index - index), appearance);
+                    AppendNickText(inlines, segment, content.Substring(index, urlMatch.Index - index), channel, comparer, nickSet, appearance);
                 }
 
-                var token = match.Value;
-                if (nickSet.Contains(token))
+                var url = urlMatch.Value;
+                var end = url.Length;
+                while (end > 0 && ".,;:!?".IndexOf(url[end - 1]) >= 0)
                 {
-                    var vm = ResolveNick(token, channel);
-                    var fg = IrcTextBlock.GetForegroundBrush(segment) ?? Foreground ?? Brushes.Transparent;
-                    var weight = segment.Style.HasFlag(IrcTextStyle.Bold) ? FontWeight.ExtraBold : FontWeight.Normal;
-                    var style = segment.Style.HasFlag(IrcTextStyle.Italic) ? FontStyle.Italic : FontStyle.Normal;
-                    inlines.Add(MakeNickRun(token, fg, weight, style, vm));
+                    end--;
+                }
+
+                var clean = url.Substring(0, end);
+                if (clean.Length == 0)
+                {
+                    AppendNickText(inlines, segment, url, channel, comparer, nickSet, appearance);
                 }
                 else
                 {
-                    IrcTextBlock.AppendStyledText(inlines, segment, token, appearance);
+                    IrcTextBlock.AppendUrlRun(inlines, clean, segment, _urlRuns);
+                    if (end < url.Length)
+                    {
+                        AppendNickText(inlines, segment, url.Substring(end), channel, comparer, nickSet, appearance);
+                    }
                 }
 
-                index = match.Index + match.Length;
+                index = urlMatch.Index + url.Length;
             }
 
             if (index < content.Length)
             {
-                IrcTextBlock.AppendStyledText(inlines, segment, content.Substring(index), appearance);
+                AppendNickText(inlines, segment, content.Substring(index), channel, comparer, nickSet, appearance);
             }
+        }
+    }
+
+    /// <summary>
+    /// Appends <paramref name="text"/>, turning channel-member words into clickable nick runs while
+    /// keeping the rest of the formatting intact.
+    /// </summary>
+    private void AppendNickText(
+        InlineCollection inlines, IrcTextSegment segment, string text, ChannelViewModel? channel,
+        IrcNameComparer comparer, HashSet<string> nickSet, AppearanceConfiguration? appearance)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return;
+        }
+
+        var index = 0;
+        foreach (Match match in NickTokenRegex.Matches(text))
+        {
+            if (match.Index > index)
+            {
+                IrcTextBlock.AppendStyledText(inlines, segment, text.Substring(index, match.Index - index), appearance);
+            }
+
+            var token = match.Value;
+            if (nickSet.Contains(token))
+            {
+                var vm = ResolveNick(token, channel);
+                var fg = IrcTextBlock.GetForegroundBrush(segment) ?? Foreground ?? Brushes.Transparent;
+                var weight = segment.Style.HasFlag(IrcTextStyle.Bold) ? FontWeight.ExtraBold : FontWeight.Normal;
+                var style = segment.Style.HasFlag(IrcTextStyle.Italic) ? FontStyle.Italic : FontStyle.Normal;
+                inlines.Add(MakeNickRun(token, fg, weight, style, vm));
+            }
+            else
+            {
+                IrcTextBlock.AppendStyledText(inlines, segment, token, appearance);
+            }
+
+            index = match.Index + match.Length;
+        }
+
+        if (index < text.Length)
+        {
+            IrcTextBlock.AppendStyledText(inlines, segment, text.Substring(index), appearance);
         }
     }
 }
