@@ -51,7 +51,14 @@ public sealed partial class NickViewModel : ObservableObject
     [ObservableProperty]
     private string _prefixSymbols = string.Empty;
 
-    partial void OnPrefixSymbolsChanged(string value) => OnPropertyChanged(nameof(HoverInfo));
+    partial void OnPrefixSymbolsChanged(string value)
+    {
+        OnPropertyChanged(nameof(HighestPrefixSymbol));
+        OnPropertyChanged(nameof(HoverInfo));
+    }
+
+    /// <summary>Only the highest channel-status symbol (e.g. @, +), without the redundant lower ones.</summary>
+    public string HighestPrefixSymbol => PrefixSymbols.Length > 0 ? PrefixSymbols[..1] : string.Empty;
 
     [ObservableProperty]
     private bool _isOperator;

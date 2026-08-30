@@ -135,6 +135,13 @@ public sealed class IrcClientOptions
 
     public TimeSpan AutoRejoinDelay { get; set; } = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    /// Before auto-joining, wait until the server has been quiet for this duration (no inbound
+    /// traffic). This lets the connection burst (MOTD, bans, …) settle and avoids join floods.
+    /// <c>TimeSpan.Zero</c> disables the wait.
+    /// </summary>
+    public TimeSpan AutoJoinQuietDelay { get; set; } = TimeSpan.Zero;
+
     /// <summary>Send WHO after joining to learn accounts, away state and real names.</summary>
     public bool RequestWhoOnJoin { get; set; } = true;
 

@@ -1,4 +1,4 @@
-﻿namespace cIRC.Core.Tests;
+namespace cIRC.Core.Tests;
 
 public class UnitTest1
 {
@@ -8,3 +8,4 @@ public class UnitTest1
 
     }
 }
+

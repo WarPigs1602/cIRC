@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using CIrc.Core.Capabilities;
 using CIrc.Core.Irc;
 using CIrc.Core.Net;
@@ -41,6 +42,7 @@ public sealed partial class IrcClient : IAsyncDisposable
     private bool _userRequestedDisconnect;
     private bool _stsUpgradePending;
     private int _disposed;
+    private DateTimeOffset _lastInbound = DateTimeOffset.UtcNow;
 
     public IrcClient(IrcClientOptions options, StsPolicyStore? stsPolicyStore = null)
     {
@@ -249,8 +251,15 @@ public sealed partial class IrcClient : IAsyncDisposable
         await ConnectAsync().ConfigureAwait(false);
     }
 
-    private void OnConnectionRawLine(object? sender, RawLineEventArgs e) =>
+    private void OnConnectionRawLine(object? sender, RawLineEventArgs e)
+    {
+        if (!e.Outgoing)
+        {
+            _lastInbound = DateTimeOffset.UtcNow;
+        }
+
         RawLine?.Invoke(this, new IrcRawEventArgs(e.Line, e.Outgoing));
+    }
 
     private void OnConnectionClosed(object? sender, ConnectionClosedEventArgs e)
     {
@@ -705,24 +714,35 @@ public sealed partial class IrcClient : IAsyncDisposable
         State.Nickname = welcome.GetParameter(0);
         _reconnectAttempts = 0;
         SetStatus(IrcClientStatus.Connected);
-        Registered?.Invoke(this, new IrcConnectionEventArgs(NetworkName, welcome.Trailing));
 
         if (!string.IsNullOrWhiteSpace(_options.UserModesOnConnect))
         {
             await SendRawAsync($"MODE {State.Nickname} {_options.UserModesOnConnect}").ConfigureAwait(false);
         }
 
+        // Perform commands must run before the auto-join channels are entered.
         foreach (var command in _options.PerformCommands)
         {
             if (!string.IsNullOrWhiteSpace(command))
             {
-                await SendRawAsync(command.TrimStart('/')).ConfigureAwait(false);
+                var expanded = ExpandPerformCommand(command);
+                if (!string.IsNullOrWhiteSpace(expanded))
+                {
+                    await SendRawAsync(expanded.TrimStart('/')).ConfigureAwait(false);
+                    await Task.Delay(TimeSpan.FromMilliseconds(250)).ConfigureAwait(false);
+                }
             }
         }
 
         if (_options.UseMonitor && _options.MonitorNicks.Count > 0)
         {
             await MonitorAddAsync(_options.MonitorNicks).ConfigureAwait(false);
+        }
+
+        // Wait for the server burst to settle before auto-joining so we don't flood/join mid-MOTD.
+        if (_options.AutoJoinQuietDelay > TimeSpan.Zero)
+        {
+            await WaitForServerQuietAsync(_options.AutoJoinQuietDelay).ConfigureAwait(false);
         }
 
         foreach (var channel in _options.AutoJoinChannels)
@@ -739,6 +759,45 @@ public sealed partial class IrcClient : IAsyncDisposable
 
             await JoinAsync(channel.Name, channel.Key).ConfigureAwait(false);
         }
+
+        // Raised last so listeners (scripts, UI) never auto-join before the perform commands ran.
+        Registered?.Invoke(this, new IrcConnectionEventArgs(NetworkName, welcome.Trailing));
+    }
+
+    /// <summary>
+    /// Blocks until no inbound traffic has been seen for <paramref name="quiet"/>, so the initial
+    /// server burst (MOTD, bans, …) has settled before channels are auto-joined. Aborts early when
+    /// the connection drops or after a safety cap to avoid hanging forever.
+    /// </summary>
+    private async Task WaitForServerQuietAsync(TimeSpan quiet)
+    {
+        var poll = TimeSpan.FromMilliseconds(100);
+        var deadline = DateTimeOffset.UtcNow + quiet + TimeSpan.FromSeconds(30);
+
+        while (DateTimeOffset.UtcNow - _lastInbound < quiet)
+        {
+            if (!State.IsRegistered || DateTimeOffset.UtcNow > deadline)
+            {
+                return;
+            }
+
+            await Task.Delay(poll).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Expands scripting placeholders in a perform command: <c>$nick</c>/<c>$me</c> (own nick),
+    /// <c>$network</c>, <c>$username</c> and <c>$realname</c>. Other text is left untouched.
+    /// </summary>
+    private string ExpandPerformCommand(string command)
+    {
+        var result = new StringBuilder(command);
+        result.Replace("$me", State.Nickname);
+        result.Replace("$nick", State.Nickname);
+        result.Replace("$network", NetworkName);
+        result.Replace("$username", _options.UserName);
+        result.Replace("$realname", _options.RealName);
+        return result.ToString().Trim();
     }
 
     private async Task HandleNicknameInUseAsync(IrcMessage message)

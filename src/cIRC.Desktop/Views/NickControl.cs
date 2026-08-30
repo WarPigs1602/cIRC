@@ -41,6 +41,12 @@ public sealed class NickControl : TextBlock
         Margin = new Thickness(0);
         Cursor = new Cursor(StandardCursorType.Hand);
         Background = Brushes.Transparent;
+        // When embedded inline in the chat backlog (InlineUIContainer) a stretch-aligned TextBlock
+        // takes the full line width and pushes the following text onto the next line. Left align so
+        // it sizes to its content and stays on the same line as the message. VerticalAlignment Top
+        // stops the element from being stretched to the line box, which would break baseline alignment.
+        HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+        VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
         ContextMenu = BuildContextMenu();
         this.Bind(ToolTip.TipProperty, new Binding("HoverInfo"));
         DisplayTextProperty.Changed.AddClassHandler<NickControl>((x, _) => x.Resolve());
@@ -73,43 +79,64 @@ public sealed class NickControl : TextBlock
     private static ContextMenu BuildContextMenu()
     {
         var menu = new ContextMenu();
-        // The mode-specific entries depend on the server's PREFIX= list, so build the items when the
-        // menu opens (the resolved nick is available via DataContext by then).
-        menu.Opening += (_, _) => menu.ItemsSource = NickActions.BuildContextMenuItems(menu.DataContext as NickViewModel);
+        // The entries depend on the server's PREFIX= list, so build the items when the menu opens.
+        // The resolved nick is available via DataContext by then; the actual targets are worked out
+        // from the marked (multi-selected) nicks in the list by the opening handler.
+        menu.Opening += (_, _) => menu.ItemsSource = NickActions.BuildContextMenuItems(new List<NickViewModel> { menu.DataContext as NickViewModel });
         return menu;
     }
 }
 
 /// <summary>
 /// Builds the nick context-menu entries (query, WHOIS, copy, per-prefix grant/remove, kick, ban,
-/// ignore) and executes them on a <see cref="MainViewModel"/>. The grant/remove entries are derived
-/// from the server's PREFIX= capability, so every supported mode is offered, not just @ and +.
+/// ignore) and executes them on a <see cref="MainViewModel"/>. Entries target every marked nick, not
+/// just one. The grant/remove entries are derived from the server's PREFIX= capability, so every
+/// supported mode is offered, not just @ and +.
 /// </summary>
 internal static class NickActions
 {
-    public static List<Control> BuildContextMenuItems(NickViewModel? nick)
+    /// <summary>Builds the menu for the given targets. A single target keeps the per-nick query/WHOIS/
+    /// ignore entries; multiple targets offer actions that apply to the whole selection at once.</summary>
+    public static List<Control> BuildContextMenuItems(IEnumerable<NickViewModel> targets)
     {
-        var items = new List<Control>();
-        if (nick is null)
+        var list = targets.Where(static t => t is not null).Distinct().ToList();
+        if (list.Count == 0)
         {
-            return items;
+            return new List<Control>();
         }
 
-        items.Add(MakeItem(nick, Tr.Instance.Get("nicklist.contextQuery"), "query", hideSelf: true));
-        items.Add(MakeItem(nick, Tr.Instance.Get("nicklist.contextWhois"), "whois"));
-        items.Add(MakeItem(nick, Tr.Instance.Get("nicklist.contextCopy"), "copy"));
+        var items = new List<Control>();
 
-        var modeItems = new List<Control>();
-        foreach (var action in nick.PrefixModeActions)
+        if (list.Count == 1)
         {
-            if (action.CanGrant)
+            var nick = list[0];
+            items.Add(MakeItem(nick, list, Tr.Instance.Get("nicklist.contextQuery"), "query", hideSelf: true));
+            items.Add(MakeItem(nick, list, Tr.Instance.Get("nicklist.contextWhois"), "whois"));
+            items.Add(MakeItem(nick, list, Tr.Instance.Get("nicklist.contextCopy"), "copy"));
+            items.Add(new Separator());
+        }
+        else
+        {
+            items.Add(MakeItem(null, list, Tr.Instance.Format("nicklist.contextCopyNicks", list.Count), "copynicks"));
+            items.Add(new Separator());
+        }
+
+        // Modes are the same for the whole channel, so take them from the first target and check the
+        // capability across every marked nick (an action is offered only when it applies to all of them).
+        var modeItems = new List<Control>();
+        foreach (var action in list[0].PrefixModeActions)
+        {
+            var canGrant = list.All(t => t.PrefixModeActions.FirstOrDefault(a => a.Mode == action.Mode) is { CanGrant: true });
+            var canRemove = list.All(t => t.PrefixModeActions.FirstOrDefault(a => a.Mode == action.Mode) is { CanRemove: true });
+
+            if (canGrant)
             {
-                modeItems.Add(MakeItem(nick, Tr.Instance.Format("nicklist.contextGrant", action.Label), "grant:" + action.Mode));
+                modeItems.Add(MakeItem(null, list, Tr.Instance.Format("nicklist.contextGrant", action.Label), "grant:" + action.Mode));
             }
 
-            if (action.CanRemove)
+            if (canRemove)
             {
-                modeItems.Add(MakeItem(nick, Tr.Instance.Format("nicklist.contextRemove", action.Label), "remove:" + action.Mode));
+                modeItems.Add(MakeItem(null, list, Tr.Instance.Format("nicklist.contextRemove", action.Label), "remove:" + action.Mode));
             }
         }
 
@@ -124,85 +151,108 @@ internal static class NickActions
             items.Add(new Separator());
         }
 
-        if (nick.CanKick)
+        if (list.Any(static t => t.CanKick))
         {
-            items.Add(MakeItem(nick, Tr.Instance.Get("nicklist.contextKick"), "kick"));
+            items.Add(MakeItem(null, list, Tr.Instance.Get("nicklist.contextKick"), "kick"));
         }
 
-        if (nick.CanBan)
+        if (list.Any(static t => t.CanBan))
         {
-            items.Add(MakeItem(nick, Tr.Instance.Get("nicklist.contextBan"), "ban"));
+            items.Add(MakeItem(null, list, Tr.Instance.Get("nicklist.contextBan"), "ban"));
         }
 
-        items.Add(MakeItem(nick, Tr.Instance.Get("nicklist.contextIgnore"), "ignore", hideSelf: true));
+        if (list.Count == 1)
+        {
+            items.Add(MakeItem(list[0], list, Tr.Instance.Get("nicklist.contextIgnore"), "ignore", hideSelf: true));
+        }
 
         return items;
     }
 
-    private static MenuItem MakeItem(NickViewModel nick, string header, string tag, bool hideSelf = false)
+    private static MenuItem MakeItem(NickViewModel? single, List<NickViewModel> targets, string header, string tag, bool hideSelf = false)
     {
         var item = new MenuItem { Header = header, Tag = tag };
-        item.Click += (_, _) => OnClick(item, nick, tag);
 
-        if (hideSelf)
+        // The "self" check only makes sense for a single target; bind it against that nick directly.
+        if (hideSelf && single is not null)
         {
+            item.DataContext = single;
             item.Bind(MenuItem.IsVisibleProperty, new Binding("IsSelf") { Converter = Converters.InverseBool });
         }
 
+        item.Click += (_, _) => OnClick(item, targets, tag);
         return item;
     }
 
-    private static void OnClick(MenuItem item, NickViewModel nick, string tag)
+    private static void OnClick(MenuItem item, List<NickViewModel> targets, string tag)
     {
-        if (tag == "copy")
+        switch (tag)
         {
-            if (item.GetVisualRoot() is TopLevel tl)
-            {
-                _ = tl.Clipboard?.SetTextAsync(nick.Nick);
-            }
-
-            return;
+            case "copy":
+                if (item.GetVisualRoot() is TopLevel tl)
+                {
+                    _ = tl.Clipboard?.SetTextAsync(targets[0].Nick);
+                }
+                return;
+            case "copynicks":
+                {
+                    if (item.GetVisualRoot() is TopLevel top)
+                    {
+                        _ = top.Clipboard?.SetTextAsync(string.Join(" ", targets.Select(static t => t.Nick)));
+                    }
+                    return;
+                }
         }
 
-        Execute(nick.Owner?.Main, nick, tag);
-    }
-
-    public static void Execute(MainViewModel? main, NickViewModel? nick, string? tag)
-    {
-        if (main is null || nick is null || tag is null)
+        var main = targets[0].Owner?.Main;
+        if (main is null)
         {
-            return;
-        }
-
-        if (tag.StartsWith("grant:", StringComparison.OrdinalIgnoreCase))
-        {
-            main.SetNickMode(nick, true, tag[6]);
-            return;
-        }
-
-        if (tag.StartsWith("remove:", StringComparison.OrdinalIgnoreCase))
-        {
-            main.SetNickMode(nick, false, tag[7]);
             return;
         }
 
         switch (tag)
         {
             case "query":
-                main.QueryNickCommand.Execute(nick);
+                main.QueryNickCommand.Execute(targets[0]);
                 break;
             case "whois":
-                main.WhoisNickCommand.Execute(nick);
-                break;
-            case "kick":
-                main.KickNickCommand.Execute(nick);
-                break;
-            case "ban":
-                main.BanNickCommand.Execute(nick);
+                main.WhoisNickCommand.Execute(targets[0]);
                 break;
             case "ignore":
-                main.IgnoreNickCommand.Execute(nick);
+                main.IgnoreNickCommand.Execute(targets[0]);
                 break;
+            case "kick":
+                foreach (var t in targets)
+                {
+                    main.KickNickCommand.Execute(t);
+                }
+                break;
+            case "ban":
+                foreach (var t in targets)
+                {
+                    main.BanNickCommand.Execute(t);
+                }
+                break;
+            default:
+                if (tag.StartsWith("grant:", StringComparison.OrdinalIgnoreCase))
+                {
+                    ApplyMode(targets, add: true, tag[6]);
+                }
+                else if (tag.StartsWith("remove:", StringComparison.OrdinalIgnoreCase))
+                {
+                    ApplyMode(targets, add: false, tag[7]);
+                }
+                break;
+        }
+    }
+
+    /// <summary>Applies a membership mode to every marked nick in a single MODE command.</summary>
+    private static void ApplyMode(List<NickViewModel> targets, bool add, char mode)
+    {
+        var owner = targets[0].Owner;
+        if (owner?.Network.Client is { } client)
+        {
+            _ = client.SetMemberModesAsync(owner.Name, add, mode, targets.Select(static t => t.Nick).ToArray());
         }
     }
 }

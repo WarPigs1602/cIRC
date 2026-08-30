@@ -564,6 +564,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 var channel = nv.GetOrCreateChannel(args.Channel.Name);
                 channel.Topic = args.Topic;
                 channel.TopicSetBy = args.SetBy;
+
+                // The initial topic that arrives on join (or from a /topic query) has no author, so it
+                // is only reflected in the topic bar. Real topic changes set by someone are also logged
+                // in the chat backlog.
+                if (args.IsInitial)
+                {
+                    return;
+                }
+
                 Append(channel, new MessageLine
                 {
                     Timestamp = args.Timestamp,
@@ -716,7 +725,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             {
                 Owner = vm,
                 Nick = member.Nick,
-                DisplayName = member.DisplayName,
+                DisplayName = member.Nick,
                 Rank = member.Rank,
                 IsAway = member.User.IsAway,
                 AwayMessage = member.User.AwayMessage,

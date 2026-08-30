@@ -197,15 +197,21 @@
                        Background="Transparent" Margin="10,0,0,4">
                  <ListBox.ItemTemplate>
                    <DataTemplate x:DataType="vm:ChannelViewModel">
-                     <StackPanel Orientation="Horizontal" Spacing="4">
-                       <StackPanel.ContextMenu>
-                         <ContextMenu>
-                           <MenuItem Header="{Binding CloseLabel}"
-                                     Command="{Binding CloseCommand}"
-                                     IsVisible="{Binding CanClose}"/>
-                         </ContextMenu>
-                       </StackPanel.ContextMenu>
-                       <TextBlock Text="{Binding DisplayName}"/>
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                        <StackPanel.ContextMenu>
+                          <ContextMenu>
+                            <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.networkConnect]}"
+                                      Command="{Binding Network.ConnectNetworkCommand}"
+                                      IsVisible="{Binding Network.CanConnect}"/>
+                            <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.networkDisconnect]}"
+                                      Command="{Binding Network.DisconnectNetworkCommand}"
+                                      IsVisible="{Binding Network.CanDisconnect}"/>
+                            <MenuItem Header="{Binding CloseLabel}"
+                                      Command="{Binding CloseCommand}"
+                                      IsVisible="{Binding CanClose}"/>
+                          </ContextMenu>
+                        </StackPanel.ContextMenu>
+                        <TextBlock Text="{Binding DisplayName}"/>
                        <TextBlock Text="{Binding UnreadCount}" Foreground="#ffcc00" FontSize="11"
                                   IsVisible="{Binding UnreadCount, Converter={x:Static views:Converters.IsPositive}}"/>
                      </StackPanel>
@@ -302,24 +308,34 @@
           <TextBlock Text="{Binding ActiveChannel.Name}" FontWeight="Bold" Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
           <TextBlock Text="{Binding ActiveChannel.UserCount, StringFormat='({0})'}" Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
         </StackPanel>
-        <ListBox Grid.Row="1" Background="Transparent" ItemsSource="{Binding ActiveChannel.Nicks}" Padding="0">
+        <ListBox x:Name="NickListBox" Grid.Row="1" Background="Transparent" ItemsSource="{Binding ActiveChannel.Nicks}" Padding="0"
+                 SelectionMode="Multiple">
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem:selected">
+              <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListAccentLowBrush}"/>
+            </Style>
+          </ListBox.Styles>
           <ListBox.ItemContainerTheme>
             <ControlTheme TargetType="ListBoxItem">
               <Setter Property="Padding" Value="0"/>
               <Setter Property="MinHeight" Value="0"/>
             </ControlTheme>
           </ListBox.ItemContainerTheme>
-          <ListBox.ItemTemplate>
+           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:NickViewModel">
-              <TextBlock Text="{Binding DisplayName}"
-                         Foreground="{Binding IsAway, Converter={x:Static views:Converters.AwayForeground}}"
-                         FontStyle="{Binding IsAway, Converter={x:Static views:Converters.AwayStyle}}"
-                         ToolTip.Tip="{Binding HoverInfo}"
-                         Loaded="OnNickTextLoaded">
-                <TextBlock.ContextMenu>
-                  <ContextMenu Opening="OnNickContextMenuOpening"/>
-                </TextBlock.ContextMenu>
-              </TextBlock>
+              <StackPanel Orientation="Horizontal" Spacing="4" Margin="4,0">
+                <TextBlock Text="{Binding HighestPrefixSymbol}" Width="16"
+                           Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
+                <TextBlock Text="{Binding DisplayName}"
+                           Foreground="{Binding IsAway, Converter={x:Static views:Converters.AwayForeground}}"
+                           FontStyle="{Binding IsAway, Converter={x:Static views:Converters.AwayStyle}}"
+                           ToolTip.Tip="{Binding HoverInfo}"
+                           Loaded="OnNickTextLoaded">
+                  <TextBlock.ContextMenu>
+                    <ContextMenu Opening="OnNickContextMenuOpening"/>
+                  </TextBlock.ContextMenu>
+                </TextBlock>
+              </StackPanel>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>

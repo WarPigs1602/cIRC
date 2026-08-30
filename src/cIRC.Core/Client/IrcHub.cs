@@ -521,7 +521,17 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
         client.CapabilitiesChanged += (_, args) =>
         {
             var caps = string.Join(' ', args.Affected);
-            Print(client.NetworkName, null, $"CAP {args.Action}: {caps}");
+            var text = args.Action switch
+            {
+                "LS" or "LIST" or "NEW" => Localizer.Format("connection.capabilitiesAvailable",
+                    string.Join(' ', args.Capabilities.Available.Keys.OrderBy(static k => k, StringComparer.OrdinalIgnoreCase))),
+                "ACK" => Localizer.Format("connection.capabilitiesEnabled",
+                    string.Join(' ', args.Capabilities.Enabled.OrderBy(static k => k, StringComparer.OrdinalIgnoreCase))),
+                "NAK" => Localizer.Format("connection.capabilitiesRefused", caps),
+                _ => $"CAP {args.Action}: {caps}",
+            };
+
+            Print(client.NetworkName, null, text);
             Dispatch(new ScriptEvent(ScriptEvents.CapabilityChange)
                 .With("network", client.NetworkName)
                 .With("action", args.Action)

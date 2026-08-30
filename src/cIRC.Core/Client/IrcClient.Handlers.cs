@@ -140,6 +140,12 @@ public sealed partial class IrcClient
             return;
         }
 
+        // Replayed chat history must not mutate the live nick list or emit live join events.
+        if (batch is { IsChatHistory: true })
+        {
+            return;
+        }
+
         var channelName = message.GetParameter(0);
         var channel = State.GetOrCreateChannel(channelName);
         var user = State.GetOrCreateUser(nick);
@@ -215,6 +221,12 @@ public sealed partial class IrcClient
             return;
         }
 
+        // Replayed chat history must not mutate the live nick list or emit live part events.
+        if (batch is { IsChatHistory: true })
+        {
+            return;
+        }
+
         var user = State.FindUser(nick) ?? State.GetOrCreateUser(nick);
         var member = channel.RemoveMember(nick);
         var isSelf = State.IsMe(nick);
@@ -254,6 +266,12 @@ public sealed partial class IrcClient
             return;
         }
 
+        // Replayed chat history must not mutate the live nick list or emit live quit events.
+        if (batch is { IsChatHistory: true })
+        {
+            return;
+        }
+
         var user = State.FindUser(nick) ?? State.GetOrCreateUser(nick);
         var channels = State.GetChannelsWith(nick).ToList();
 
@@ -279,6 +297,12 @@ public sealed partial class IrcClient
         var oldNick = message.SourceNick;
         var newNick = message.GetParameter(0);
         if (oldNick is null || string.IsNullOrEmpty(newNick))
+        {
+            return;
+        }
+
+        // Replayed chat history must not rename live users.
+        if (State.Batches.Find(message.Batch) is { IsChatHistory: true })
         {
             return;
         }
@@ -311,6 +335,12 @@ public sealed partial class IrcClient
         var reason = message.Parameters.Count > 2 ? message.Trailing : null;
         var channel = State.FindChannel(channelName);
         if (channel is null)
+        {
+            return;
+        }
+
+        // Replayed chat history must not mutate the live nick list or emit live kick events.
+        if (State.Batches.Find(message.Batch) is { IsChatHistory: true })
         {
             return;
         }

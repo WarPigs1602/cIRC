@@ -244,6 +244,9 @@ public sealed class NetworkConfiguration
 
     public int ChatHistoryLimit { get; set; }
 
+    /// <summary>Seconds to wait after registration until the server is quiet before auto-joining (0 = off).</summary>
+    public int AutoJoinQuietSeconds { get; set; }
+
     public int PingIntervalSeconds { get; set; } = 120;
 
     public int PingTimeoutSeconds { get; set; } = 300;
@@ -296,6 +299,9 @@ public sealed class NetworkConfiguration
             UseWhoX = UseWhoX,
             UseMonitor = UseMonitor,
             AutoRejoinOnKick = AutoRejoinOnKick,
+            AutoJoinQuietDelay = AutoJoinQuietSeconds > 0
+                ? TimeSpan.FromSeconds(AutoJoinQuietSeconds)
+                : TimeSpan.Zero,
             // Honour the global "Request chat history" toggle. When enabled but no explicit
             // per-network limit is configured, fall back to a sensible default so history is
             // actually fetched instead of being silently skipped because the limit is 0.

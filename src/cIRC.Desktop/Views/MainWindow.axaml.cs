@@ -410,10 +410,18 @@ public partial class MainWindow : Window
 
     private void OnNickContextMenuOpening(object? sender, CancelEventArgs e)
     {
-        if (sender is ContextMenu { DataContext: NickViewModel nick } menu)
+        if (sender is not ContextMenu { DataContext: NickViewModel nick } menu)
         {
-            menu.ItemsSource = NickActions.BuildContextMenuItems(nick);
+            return;
         }
+
+        // The nick list uses multi-selection as a "marked" set. When one or more nicks are marked,
+        // the menu acts on all of them at once; otherwise it falls back to the single right-clicked nick.
+        var targets = NickListBox.SelectedItems.Count > 0
+            ? NickListBox.SelectedItems.OfType<NickViewModel>().ToList()
+            : new List<NickViewModel> { nick };
+
+        menu.ItemsSource = NickActions.BuildContextMenuItems(targets);
     }
 
     private void OnInputKeyDown(object? sender, KeyEventArgs e)
@@ -678,6 +686,8 @@ public partial class MainWindow : Window
         ChatBox.FontFamily = fontFamily;
         ChatBox.FontSize = appearance.FontSize;
         InputBox.FontSize = appearance.FontSize;
+        NickListBox.FontFamily = fontFamily;
+        NickListBox.FontSize = appearance.FontSize;
 
         // Put the emoji font first so colour emoji glyphs are preferred over any monochrome
         // emoji that the text font might carry, while normal text still falls through to it.

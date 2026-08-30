@@ -5,6 +5,8 @@ using Avalonia;
 using Avalonia.Data;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -39,6 +41,14 @@ public sealed class IrcChatBox : SelectableTextBlock
     {
         get => GetValue(ShowTimestampProperty);
         set => SetValue(ShowTimestampProperty, value);
+    }
+
+    private readonly Dictionary<Run, NickViewModel> _nickRuns = new();
+
+    public IrcChatBox()
+    {
+        PointerPressed += OnBoxPointerPressed;
+        PointerMoved += OnBoxPointerMoved;
     }
 
     static IrcChatBox()
@@ -83,6 +93,7 @@ public sealed class IrcChatBox : SelectableTextBlock
     private void RenderAll()
     {
         Inlines!.Clear();
+        _nickRuns.Clear();
 
         if (Messages is not null)
         {
@@ -109,24 +120,21 @@ public sealed class IrcChatBox : SelectableTextBlock
 
         if (!string.IsNullOrEmpty(message.Sender))
         {
+            var senderBrush = new SolidColorBrush(Color.Parse(
+                Application.Current?.ActualThemeVariant == ThemeVariant.Light ? "#0a6cbd" : "#88c0ff"));
             if (IsNickClickable(message.Sender, channel))
             {
-                var senderBrush = new SolidColorBrush(Color.Parse(
-                    Application.Current?.ActualThemeVariant == ThemeVariant.Light ? "#0a6cbd" : "#88c0ff"));
-                var nick = CreateNickControl(message.Sender, channel);
-                nick.Foreground = senderBrush;
-                nick.FontWeight = FontWeight.Bold;
-                Inlines!.Add(new InlineUIContainer(nick) { BaselineAlignment = BaselineAlignment.Bottom });
-                Inlines!.Add(new Run { Text = ": ", Foreground = senderBrush, FontWeight = FontWeight.Bold });
+                var vm = ResolveNick(message.Sender, channel);
+                Inlines!.Add(MakeNickRun(message.Sender, senderBrush, FontWeight.Normal, FontStyle.Normal, vm));
+                Inlines!.Add(new Run { Text = ": ", Foreground = senderBrush, FontWeight = FontWeight.Normal });
             }
             else
             {
                 Inlines!.Add(new Run
                 {
                     Text = $"{message.Sender}: ",
-                    Foreground = new SolidColorBrush(Color.Parse(
-                        Application.Current?.ActualThemeVariant == ThemeVariant.Light ? "#0a6cbd" : "#88c0ff")),
-                    FontWeight = FontWeight.Bold,
+                    Foreground = senderBrush,
+                    FontWeight = FontWeight.Normal,
                 });
             }
         }
@@ -135,26 +143,107 @@ public sealed class IrcChatBox : SelectableTextBlock
         Inlines!.Add(new LineBreak());
     }
 
-    /// <summary>
-    /// Creates a <see cref="NickControl"/> whose typography tracks the chat box. Binding (instead of
-    /// copying) the font, size and line height means the embedded control keeps the same height as the
-    /// surrounding runs after appearance settings change, so <see cref="BaselineAlignment.Bottom"/>
-    /// stays aligned with the rest of the line and new fonts apply immediately.
-    /// </summary>
-    private NickControl CreateNickControl(string displayText, ChannelViewModel? channel)
+    /// <summary>Resolves a nick name to its channel member view model (or a standalone one).</summary>
+    private NickViewModel ResolveNick(string name, ChannelViewModel? channel)
     {
-        var nick = new NickControl
+        if (channel?.Nicks is { } nicks && channel.Network.Client is { } client)
         {
-            DisplayText = displayText,
-            Channel = channel,
+            var comparer = client.State.Isupport.Comparer;
+            var found = nicks.FirstOrDefault(n => comparer.Equals(n.Nick, name));
+            return found ?? new NickViewModel { Nick = name, Owner = channel, IsSelf = comparer.Equals(client.Nickname, name) };
+        }
+
+        return new NickViewModel { Nick = name, Owner = channel };
+    }
+
+    /// <summary>
+    /// Builds an inline <see cref="Run"/> for a nick. Because it is real text (not an embedded control)
+    /// it shares the exact baseline and layout of the surrounding runs, so sender and message text line
+    /// up perfectly. The nick is registered in <see cref="_nickRuns"/> so right-click / hover can be
+    /// resolved at the box level via hit-testing.
+    /// </summary>
+    private Run MakeNickRun(string text, IBrush foreground, FontWeight weight, FontStyle style, NickViewModel vm)
+    {
+        var run = new Run(text)
+        {
+            Foreground = foreground,
+            FontWeight = weight,
+            FontStyle = style,
         };
 
-        nick.Bind(TextBlock.FontFamilyProperty, new Binding { Source = this, Path = nameof(FontFamily) });
-        nick.Bind(TextBlock.FontSizeProperty, new Binding { Source = this, Path = nameof(FontSize) });
-        nick.Bind(TextBlock.FontStretchProperty, new Binding { Source = this, Path = nameof(FontStretch) });
-        nick.Bind(TextBlock.LineHeightProperty, new Binding { Source = this, Path = nameof(LineHeight) });
+        _nickRuns[run] = vm;
+        return run;
+    }
 
-        return nick;
+    private void OnBoxPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsRightButtonPressed)
+        {
+            return;
+        }
+
+        var vm = HitTestNick(e.GetPosition(this));
+        if (vm is null)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        var menu = new ContextMenu
+        {
+            ItemsSource = NickActions.BuildContextMenuItems(new List<NickViewModel> { vm }),
+        };
+        menu.PlacementTarget = this;
+        menu.Placement = PlacementMode.Pointer;
+        menu.Open();
+    }
+
+    private void OnBoxPointerMoved(object? sender, PointerEventArgs e)
+    {
+        var vm = HitTestNick(e.GetPosition(this));
+        if (vm is not null)
+        {
+            ToolTip.SetTip(this, vm.HoverInfo);
+            ToolTip.SetPlacement(this, PlacementMode.Pointer);
+            ToolTip.SetIsOpen(this, true);
+        }
+        else
+        {
+            ToolTip.SetIsOpen(this, false);
+        }
+    }
+
+    private NickViewModel? HitTestNick(Point point)
+    {
+        if (TextLayout is null)
+        {
+            return null;
+        }
+
+        var padding = Padding;
+        var local = point - new Point(padding.Left, padding.Top);
+        var index = TextLayout.HitTestPoint(local).TextPosition;
+        if (index < 0)
+        {
+            return null;
+        }
+
+        var offset = 0;
+        foreach (var inline in Inlines!)
+        {
+            if (inline is Run run)
+            {
+                var len = run.Text?.Length ?? 0;
+                if (_nickRuns.TryGetValue(run, out var vm) && index >= offset && index < offset + len)
+                {
+                    return vm;
+                }
+
+                offset += len;
+            }
+        }
+
+        return null;
     }
 
     private static bool IsNickClickable(string? name, ChannelViewModel? channel)
@@ -225,11 +314,11 @@ public sealed class IrcChatBox : SelectableTextBlock
                 var token = match.Value;
                 if (nickSet.Contains(token))
                 {
-                    var nickControl = CreateNickControl(token, channel);
-                    nickControl.Foreground = IrcTextBlock.GetForegroundBrush(segment) ?? Foreground;
-                    nickControl.FontWeight = segment.Style.HasFlag(IrcTextStyle.Bold) ? FontWeight.ExtraBold : FontWeight.Normal;
-                    nickControl.FontStyle = segment.Style.HasFlag(IrcTextStyle.Italic) ? FontStyle.Italic : FontStyle.Normal;
-                    inlines.Add(new InlineUIContainer(nickControl) { BaselineAlignment = BaselineAlignment.Bottom });
+                    var vm = ResolveNick(token, channel);
+                    var fg = IrcTextBlock.GetForegroundBrush(segment) ?? Foreground ?? Brushes.Transparent;
+                    var weight = segment.Style.HasFlag(IrcTextStyle.Bold) ? FontWeight.ExtraBold : FontWeight.Normal;
+                    var style = segment.Style.HasFlag(IrcTextStyle.Italic) ? FontStyle.Italic : FontStyle.Normal;
+                    inlines.Add(MakeNickRun(token, fg, weight, style, vm));
                 }
                 else
                 {
