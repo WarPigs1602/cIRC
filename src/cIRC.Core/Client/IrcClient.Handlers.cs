@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using CIrc.Core.Capabilities;
 using CIrc.Core.Formatting;
 using CIrc.Core.Irc;
@@ -661,6 +662,20 @@ public sealed partial class IrcClient
         }
     }
 
+    private string ResolveCtcpVersionReply()
+    {
+        var version = typeof(IrcClient).Assembly.GetName().Version?.ToString() ?? "1.0.0";
+        var platform = $"{RuntimeInformation.OSDescription} {RuntimeInformation.OSArchitecture}";
+        var template = _options.Ctcp.VersionReply;
+        if (template.Contains("{0}", StringComparison.Ordinal))
+        {
+            var reply = string.Format(CultureInfo.InvariantCulture, template, version, platform);
+            return template.Contains("{1}", StringComparison.Ordinal) ? reply : $"{reply} ({platform})";
+        }
+
+        return $"cIRC {version} - IRCv3.2 client ({platform})";
+    }
+
     private async Task HandleCtcpRequestAsync(string senderNick, CtcpMessage ctcp)
     {
         if (string.IsNullOrEmpty(senderNick) || State.IsMe(senderNick))
@@ -670,7 +685,7 @@ public sealed partial class IrcClient
 
         string? reply = ctcp.Command switch
         {
-            Ctcp.Version when _options.Ctcp.AnswerVersion => Ctcp.Build(Ctcp.Version, _options.Ctcp.VersionReply),
+            Ctcp.Version when _options.Ctcp.AnswerVersion => Ctcp.Build(Ctcp.Version, ResolveCtcpVersionReply()),
             Ctcp.Ping when _options.Ctcp.AnswerPing => Ctcp.Build(Ctcp.Ping, ctcp.Arguments),
             Ctcp.Time when _options.Ctcp.AnswerTime => Ctcp.Build(Ctcp.Time, DateTimeOffset.Now.ToString("ddd MMM dd HH:mm:ss yyyy zzz", CultureInfo.InvariantCulture)),
             Ctcp.ClientInfo when _options.Ctcp.AnswerClientInfo => Ctcp.Build(Ctcp.ClientInfo, Ctcp.SupportedCommands),

@@ -285,7 +285,7 @@ public partial class MainWindow : Window
         // Exactly one channel across all networks may be selected. Selecting the active window
         // must clear the previous one, otherwise a stale selection keeps it looking "marked" and
         // makes it impossible to click back to (the selection would not change, so nothing fires).
-        foreach (var network in NetworkList.Items.OfType<NetworkViewModel>())
+        foreach (var network in ViewModel.Networks)
         {
             var channelList = FindChannelListBox(network);
             var containsActive = network.Channels.Contains(activeChannel);
@@ -325,21 +325,6 @@ public partial class MainWindow : Window
     private void ScrollToEnd()
     {
         Dispatcher.UIThread.Post(() => MessageScroll.Offset = new Vector(0, 1e9), DispatcherPriority.Background);
-    }
-
-    private void OnNetworkSelectionChanged(object? sender, SelectionChangedEventArgs e)
-    {
-        // Clicking the server name in the tree must not mark/select the whole server; ignore it.
-        if (e.AddedItems.Count > 0 && e.AddedItems[0] is NetworkViewModel)
-        {
-            NetworkList.SelectedItem = null;
-            return;
-        }
-
-        if (e.AddedItems.Count > 0 && e.AddedItems[0] is ChannelViewModel channel)
-        {
-            ViewModel!.ActiveChannel = channel;
-        }
     }
 
     private void OnChannelSelectionChanged(object? sender, SelectionChangedEventArgs e)
@@ -417,7 +402,7 @@ public partial class MainWindow : Window
 
         // The nick list uses multi-selection as a "marked" set. When one or more nicks are marked,
         // the menu acts on all of them at once; otherwise it falls back to the single right-clicked nick.
-        var targets = NickListBox.SelectedItems.Count > 0
+        var targets = NickListBox.SelectedItems?.Count > 0
             ? NickListBox.SelectedItems.OfType<NickViewModel>().ToList()
             : new List<NickViewModel> { nick };
 
@@ -647,7 +632,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var editor = new ScriptEditorWindow(vm.Hub);
+        var editor = new ScriptEditorWindow(vm.Hub).WithTaskbarEntry(this);
         await editor.ShowDialog(this);
     }
 
@@ -658,13 +643,15 @@ public partial class MainWindow : Window
             return;
         }
 
-        var dialog = new SettingsWindow(vm);
+        var dialog = new SettingsWindow(vm).WithTaskbarEntry(this);
+        dialog.SettingsApplied += (_, _) => ApplySettings(vm);
         await dialog.ShowDialog<bool>(this);
+    }
 
-        // Settings are persisted immediately by the dialog, so adopt them in the running
-        // session: pick up added/removed networks and re-apply the visual appearance. A
-        // changed interface language is applied by restarting the client (see SettingsWindow).
-        vm.Hub.LoadNetworksFromConfiguration();
+    private void ApplySettings(MainViewModel vm)
+    {
+        vm.Hub.StartIdentServer();
+        vm.Hub.ApplyNetworkConfiguration();
         ApplyAppearance();
     }
 

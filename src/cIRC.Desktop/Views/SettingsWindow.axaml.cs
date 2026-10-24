@@ -15,6 +15,8 @@ public partial class SettingsWindow : Window
     private readonly MainViewModel _mainViewModel = null!;
     private readonly string _originalLanguage = null!;
 
+    public event EventHandler? SettingsApplied;
+
     public SettingsWindow()
     {
         InitializeComponent();
@@ -28,10 +30,9 @@ public partial class SettingsWindow : Window
         _originalLanguage = mainViewModel.Hub.Configuration.Language;
 
         // Expand top-level nodes and select first leaf
-        if (NodeIdentity is { } identity)
-        {
-            identity.IsSelected = true;
-        }
+        // Show the first panel right away; setting IsSelected before the tree is attached does not raise SelectionChanged.
+        SectionTree.SelectedItem = NodeIdentityProfile;
+        SelectPanel("IdentityProfile");
 
         // Select the currently configured font. The stored value may be a fallback list, so
         // pick the first family that is actually installed.
@@ -70,7 +71,7 @@ public partial class SettingsWindow : Window
                 tr.Get("dialog.languageRestartTitle"),
                 tr.Get("dialog.languageRestartText"),
                 tr.Get("button.restart"),
-                tr.Get("button.later"));
+                tr.Get("button.later")).WithTaskbarEntry(this);
 
             if (await dialog.ShowDialog<bool>(this))
             {
@@ -83,6 +84,7 @@ public partial class SettingsWindow : Window
         }
 
         _settingsVm.Save();
+        SettingsApplied?.Invoke(this, EventArgs.Empty);
         Close(true);
     }
 
@@ -144,18 +146,42 @@ public partial class SettingsWindow : Window
     private void OnApplyClick(object? sender, RoutedEventArgs e)
     {
         _settingsVm.Save();
+        SettingsApplied?.Invoke(this, EventArgs.Empty);
     }
 
     private async void OnEditNetworkClick(object? sender, RoutedEventArgs e)
     {
         if (_settingsVm.SelectedNetwork is { } network)
         {
-            var editor = new NetworkEditorWindow(network);
-            if (await editor.ShowDialog<bool?>(this) == true)
+            var editor = new NetworkEditorWindow(network).WithTaskbarEntry(this);
+            var accepted = await editor.ShowDialog<bool?>(this) == true;
+
+            // The editor changes the network object in place; re-insert it so the list shows the new name.
+            var index = _settingsVm.Networks.IndexOf(network);
+            if (index >= 0)
+            {
+                _settingsVm.Networks.RemoveAt(index);
+                _settingsVm.Networks.Insert(index, network);
+                _settingsVm.SelectedNetwork = network;
+            }
+
+            if (accepted)
             {
                 _settingsVm.Save();
-                _mainViewModel.Hub.LoadNetworksFromConfiguration();
+                SettingsApplied?.Invoke(this, EventArgs.Empty);
             }
         }
+    }
+
+    private async void OnStartNetworkTemporarilyClick(object? sender, RoutedEventArgs e)
+    {
+        if (_settingsVm.SelectedNetwork is not { } network)
+        {
+            return;
+        }
+
+        _settingsVm.Save();
+        SettingsApplied?.Invoke(this, EventArgs.Empty);
+        await _mainViewModel.StartNetworkTemporarilyAsync(network);
     }
 }

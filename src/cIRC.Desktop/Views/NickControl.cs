@@ -82,7 +82,13 @@ public sealed class NickControl : TextBlock
         // The entries depend on the server's PREFIX= list, so build the items when the menu opens.
         // The resolved nick is available via DataContext by then; the actual targets are worked out
         // from the marked (multi-selected) nicks in the list by the opening handler.
-        menu.Opening += (_, _) => menu.ItemsSource = NickActions.BuildContextMenuItems(new List<NickViewModel> { menu.DataContext as NickViewModel });
+        menu.Opening += (_, _) =>
+        {
+            if (menu.DataContext is NickViewModel nick)
+            {
+                menu.ItemsSource = NickActions.BuildContextMenuItems(new List<NickViewModel> { nick });
+            }
+        };
         return menu;
     }
 }

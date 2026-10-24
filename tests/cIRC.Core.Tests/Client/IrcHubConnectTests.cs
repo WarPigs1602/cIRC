@@ -102,6 +102,59 @@ public class IrcHubConnectTests
         Assert.False(await Accepted(accept));
     }
 
+    [Fact]
+    public async Task LoadNetworksFromConfiguration_Keeps_Duplicate_Network_Names_Separate()
+    {
+        await using var hub = CreateHub(out var configuration);
+        configuration.Networks.Add(CreateNetwork("Same", 6667, autoConnect: false));
+        configuration.Networks.Add(CreateNetwork("Same", 6668, autoConnect: false));
+
+        hub.LoadNetworksFromConfiguration();
+        hub.ConfigManager.Save(ConfigurationManager.Clone(configuration));
+        hub.LoadNetworksFromConfiguration();
+
+        Assert.Equal(2, hub.Clients.Count);
+        Assert.Null(hub.FindClient("Same"));
+    }
+
+    [Fact]
+    public async Task ApplyNetworkConfiguration_Loads_Favorites_And_New_Networks_But_Not_Other_Existing_Networks()
+    {
+        await using var hub = CreateHub(out var configuration);
+        var favorite = CreateNetwork("Favorite", 6667, autoConnect: false);
+        var other = CreateNetwork("Other", 6668, autoConnect: false);
+        other.IsFavorite = false;
+        configuration.Networks.Add(favorite);
+        configuration.Networks.Add(other);
+
+        hub.LoadFavoriteNetworksFromConfiguration();
+        Assert.Single(hub.Clients);
+
+        hub.ApplyNetworkConfiguration();
+        Assert.Single(hub.Clients);
+
+        var added = CreateNetwork("Added", 6669, autoConnect: false);
+        added.IsFavorite = false;
+        configuration.Networks.Add(added);
+        hub.ApplyNetworkConfiguration();
+
+        Assert.Equal(2, hub.Clients.Count);
+        Assert.Contains(hub.Clients, client => client.NetworkName == "Added");
+    }
+
+    [Fact]
+    public async Task RemoveNetworkTemporarilyAsync_DoesNotReloadNetwork_UntilNextSession()
+    {
+        await using var hub = CreateHub(out var configuration);
+        configuration.Networks.Add(CreateNetwork("Temporary", 6667, autoConnect: false));
+        hub.LoadNetworksFromConfiguration();
+
+        await hub.RemoveNetworkTemporarilyAsync(hub.Clients[0]);
+        hub.LoadNetworksFromConfiguration();
+
+        Assert.Empty(hub.Clients);
+    }
+
     private static IrcHub CreateHub(out ClientConfiguration configuration)
     {
         var manager = new ConfigurationManager(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()));

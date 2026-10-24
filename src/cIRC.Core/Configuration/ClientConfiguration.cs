@@ -157,7 +157,7 @@ public sealed class BehaviourConfiguration
 
     public bool ShowPrivateMessagesInActiveWindow { get; set; } = false;
 
-    public string CtcpVersionReply { get; set; } = "cIRC 1.0 - IRCv3.2 client for .NET";
+    public string CtcpVersionReply { get; set; } = "cIRC {0} - IRCv3.2 client ({1})";
 
     public bool TabCompleteEmoji { get; set; } = true;
 

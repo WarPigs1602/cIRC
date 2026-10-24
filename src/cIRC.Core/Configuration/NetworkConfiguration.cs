@@ -148,9 +148,13 @@ public sealed class ReconnectConfiguration
 /// </summary>
 public sealed class NetworkConfiguration
 {
+    public Guid Id { get; set; } = Guid.NewGuid();
+
     public string Name { get; set; } = "Network";
 
     public bool Enabled { get; set; } = true;
+
+    public bool IsFavorite { get; set; } = true;
 
     public bool AutoConnect { get; set; }
 

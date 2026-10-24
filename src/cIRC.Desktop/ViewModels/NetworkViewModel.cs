@@ -142,4 +142,7 @@ public sealed partial class NetworkViewModel : ObservableObject
 
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task DisconnectNetwork() => _owner.DisconnectNetworkAsync(this);
+
+    [RelayCommand]
+    private Task RemoveTemporarily() => _owner.RemoveNetworkTemporarilyAsync(this);
 }

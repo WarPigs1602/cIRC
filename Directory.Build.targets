@@ -1,0 +1,47 @@
+<Project>
+
+  <!--
+    Appends an auto-incrementing build number (the 4th version component) to the
+    Version defined in Directory.Build.props, e.g. 1.0.0 -> 1.0.0.1.
+
+    The value is derived at evaluation time (so the SDK's assembly-version
+    attributes pick it up). The counter file (.buildnumber) is read at the start of
+    a build and bumped once at the end of the main project's build (cIRC.Desktop),
+    so every assembly in a build shares the same build number and the counter only
+    advances by one per build.
+
+    In CI the build number comes from the BUILD_NUMBER / GITHUB_RUN_NUMBER
+    environment variable instead, and the local counter is left untouched.
+  -->
+
+  <PropertyGroup>
+    <BuildNumberFile>$(MSBuildThisFileDirectory).buildnumber</BuildNumberFile>
+    <_BuildNumberFileExists>$([System.IO.File]::Exists('$(BuildNumberFile)'))</_BuildNumberFileExists>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_BuildNumberFileExists)' == 'true'">
+    <_RawBuildNumber>$([System.IO.File]::ReadAllText('$(BuildNumberFile)').Trim())</_RawBuildNumber>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <_BuildNumber>$(_RawBuildNumber)</_BuildNumber>
+    <_BuildNumber Condition="'$(_BuildNumber)' == ''">1</_BuildNumber>
+
+    <!-- CI-provided build number takes precedence over the local counter. -->
+    <_CiBuildNumber>$(BUILD_NUMBER)</_CiBuildNumber>
+    <_CiBuildNumber Condition="'$(_CiBuildNumber)' == ''">$(GITHUB_RUN_NUMBER)</_CiBuildNumber>
+    <_BuildNumber Condition="'$(_CiBuildNumber)' != ''">$(_CiBuildNumber)</_BuildNumber>
+
+    <Version>$(Version).$(_BuildNumber)</Version>
+  </PropertyGroup>
+
+  <!-- Bump the local counter once, after the main project finishes building. -->
+  <Target Name="IncrementBuildNumber" AfterTargets="Build"
+          Condition="'$(MSBuildProjectName)' == 'cIRC.Desktop' and '$(_CiBuildNumber)' == ''">
+    <PropertyGroup>
+      <_NextBuildNumber>$([MSBuild]::Add($([System.Convert]::ToInt32('$(_BuildNumber)')), 1))</_NextBuildNumber>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(BuildNumberFile)" Lines="$(_NextBuildNumber)" Overwrite="true" />
+  </Target>
+
+</Project>

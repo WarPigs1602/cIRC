@@ -36,7 +36,7 @@ public partial class App : Application
             var hub = new IrcHub(configManager, localizer);
             hub.RegisterScriptEngine(new LuaEngine());
             hub.LoadAutoScripts();
-            hub.LoadNetworksFromConfiguration();
+            hub.LoadFavoriteNetworksFromConfiguration();
 
             var viewModel = new MainViewModel(hub);
 

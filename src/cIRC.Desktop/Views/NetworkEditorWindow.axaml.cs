@@ -63,8 +63,10 @@ public partial class NetworkEditorWindow : Window
     {
         if (sender is Button { Tag: ServerConfiguration server })
         {
-            var dialog = new ServerEditorDialog(server);
+            var dialog = new ServerEditorDialog(server).WithTaskbarEntry(this);
             await dialog.ShowDialog(this);
+            RefreshItem(_viewModel!.Servers, server);
+            _viewModel.SelectedServer = server;
         }
     }
 
@@ -72,8 +74,21 @@ public partial class NetworkEditorWindow : Window
     {
         if (sender is Button { Tag: ChannelConfiguration channel })
         {
-            var dialog = new ChannelEditorDialog(channel);
+            var dialog = new ChannelEditorDialog(channel).WithTaskbarEntry(this);
             await dialog.ShowDialog(this);
+            RefreshItem(_viewModel!.Channels, channel);
+            _viewModel.SelectedChannel = channel;
+        }
+    }
+
+    // The configuration objects are plain POCOs; re-inserting the item forces the list to redraw it.
+    private static void RefreshItem<T>(System.Collections.ObjectModel.ObservableCollection<T> items, T item)
+    {
+        var index = items.IndexOf(item);
+        if (index >= 0)
+        {
+            items.RemoveAt(index);
+            items.Insert(index, item);
         }
     }
 

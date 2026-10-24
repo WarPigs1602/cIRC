@@ -161,7 +161,7 @@
                  SelectionChanged="OnSpecialSelectionChanged" Background="Transparent" DockPanel.Dock="Top">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:ChannelViewModel">
-              <StackPanel Orientation="Horizontal" Spacing="4">
+              <StackPanel Orientation="Horizontal" Spacing="4" Background="Transparent">
                 <StackPanel.ContextMenu>
                   <ContextMenu>
                     <MenuItem Header="{Binding CloseLabel}" Command="{Binding CloseCommand}" IsVisible="{Binding CanClose}"/>
@@ -172,12 +172,11 @@
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
-        <ListBox x:Name="NetworkList" ItemsSource="{Binding Networks}"
-                 SelectionChanged="OnNetworkSelectionChanged" Background="Transparent" DockPanel.Dock="Top">
-        <ListBox.ItemTemplate>
+        <ItemsControl x:Name="NetworkList" ItemsSource="{Binding Networks}" Background="Transparent">
+        <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:NetworkViewModel">
             <StackPanel Margin="2">
-              <StackPanel Orientation="Horizontal" Spacing="4">
+              <StackPanel Orientation="Horizontal" Spacing="4" Background="Transparent">
                 <StackPanel.ContextMenu>
                   <ContextMenu>
                     <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.networkConnect]}"
@@ -186,6 +185,9 @@
                     <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.networkDisconnect]}"
                               Command="{Binding DisconnectNetworkCommand}"
                               IsVisible="{Binding CanDisconnect}"/>
+                    <Separator/>
+                    <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.networkRemoveTemporarily]}"
+                              Command="{Binding RemoveTemporarilyCommand}"/>
                   </ContextMenu>
                 </StackPanel.ContextMenu>
                 <TextBlock Text="{Binding Name}" FontWeight="Bold"/>
@@ -197,7 +199,7 @@
                        Background="Transparent" Margin="10,0,0,4">
                  <ListBox.ItemTemplate>
                    <DataTemplate x:DataType="vm:ChannelViewModel">
-                        <StackPanel Orientation="Horizontal" Spacing="4">
+                        <StackPanel Orientation="Horizontal" Spacing="4" Background="Transparent">
                         <StackPanel.ContextMenu>
                           <ContextMenu>
                             <MenuItem Header="{Binding Source={x:Static ui:Tr.Instance}, Path=[menu.networkConnect]}"
@@ -220,8 +222,8 @@
               </ListBox>
             </StackPanel>
           </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
       </DockPanel>
     </Border>
 
@@ -317,7 +319,7 @@
            <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:NickViewModel">
               <StackPanel Orientation="Horizontal" Spacing="4" Margin="4,0">
-                <TextBlock Text="{Binding HighestPrefixSymbol}" Width="16"
+                <TextBlock Text="{Binding HighestPrefixEmoji}" Width="20"
                            Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
                 <TextBlock Text="{Binding DisplayName}"
                            Foreground="{Binding IsAway, Converter={x:Static views:Converters.AwayForeground}}"

@@ -54,11 +54,26 @@ public sealed partial class NickViewModel : ObservableObject
     partial void OnPrefixSymbolsChanged(string value)
     {
         OnPropertyChanged(nameof(HighestPrefixSymbol));
+        OnPropertyChanged(nameof(HighestPrefixEmoji));
         OnPropertyChanged(nameof(HoverInfo));
     }
 
     /// <summary>Only the highest channel-status symbol (e.g. @, +), without the redundant lower ones.</summary>
     public string HighestPrefixSymbol => PrefixSymbols.Length > 0 ? PrefixSymbols[..1] : string.Empty;
+
+    /// <summary>Emoji representation of the highest channel-status (jWebIRC style), e.g. 👑 ⭐ 🔊.</summary>
+    public string HighestPrefixEmoji => PrefixSymbols.Length > 0 ? PrefixToEmoji(PrefixSymbols[0]) : string.Empty;
+
+    private static string PrefixToEmoji(char symbol) => symbol switch
+    {
+        '!' => "\u26A1",     // ⚡ special
+        '~' => "\U0001F451", // 👑 owner
+        '&' => "\U0001F6E1", // 🛡️ admin
+        '@' => "\u2B50",     // ⭐ op
+        '%' => "\U0001F530", // 🔰 half-op
+        '+' => "\U0001F50A", // 🔊 voice
+        _   => symbol.ToString(),
+    };
 
     [ObservableProperty]
     private bool _isOperator;

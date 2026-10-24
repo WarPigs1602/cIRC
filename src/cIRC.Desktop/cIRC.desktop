@@ -5,6 +5,7 @@ GenericName=IRC Client
 Comment=A modern, extensible IRCv3.2 client
 Exec=cIRC
 Icon=cIRC
+StartupWMClass=cIRC
 Terminal=false
 Categories=Network;IRCClient;
 Keywords=IRC;chat;client;

@@ -243,11 +243,39 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void WireHub()
     {
+        _hub.ClientRemoved += (_, client) => RunOnUiThread(() =>
+        {
+            if (!_networkByClient.Remove(client, out var network))
+            {
+                return;
+            }
+
+            var wasActive = ActiveChannel?.Network == network;
+            Networks.Remove(network);
+            if (wasActive)
+            {
+                ActiveChannel = Networks.FirstOrDefault(static n => n.Client is not null)?.ServerChannel
+                    ?? SpecialPages.FirstOrDefault();
+            }
+        });
+
         _hub.ChatMessageProcessed += (_, args) => OnChatMessageProcessed(args);
         _hub.PrintRequested += (_, tuple) =>
         {
             var (network, target, text) = tuple;
             RunOnUiThread(() => AppendToTarget(network, target, new MessageLine { Kind = MessageKind.Server, Text = text }));
+        };
+        _hub.ClientPrintRequested += (_, tuple) =>
+        {
+            var (client, target, text) = tuple;
+            RunOnUiThread(() =>
+            {
+                if (_networkByClient.TryGetValue(client, out var network))
+                {
+                    var channel = string.IsNullOrEmpty(target) ? network.ServerChannel : network.GetOrCreateChannel(target);
+                    Append(channel, new MessageLine { Kind = MessageKind.Server, Text = text });
+                }
+            });
         };
 
         _hub.ChannelListStarted += (_, args) => OnChannelListStarted(args.Network);
@@ -838,9 +866,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void AppendToTarget(string? networkName, string? target, MessageLine line)
     {
-        var nv = string.IsNullOrEmpty(networkName)
-            ? Networks.FirstOrDefault()
-            : Networks.FirstOrDefault(n => n.Name == networkName) ?? Networks.FirstOrDefault();
+        var candidates = string.IsNullOrEmpty(networkName)
+            ? Networks.Take(1).ToArray()
+            : Networks.Where(n => string.Equals(n.Name, networkName, StringComparison.OrdinalIgnoreCase))
+                .Take(2)
+                .ToArray();
+        var nv = candidates.Length == 1 ? candidates[0] : null;
 
         if (nv is null)
         {
@@ -856,7 +887,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         channel.Messages.Add(line);
 
         var limit = _hub.Configuration.Appearance.Scrollback;
-        while (channel.Messages.Count > limit)
+        for (var excess = channel.Messages.Count - limit; excess > 0; excess--)
         {
             channel.Messages.RemoveAt(0);
         }
@@ -957,6 +988,27 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task DisconnectNetwork(NetworkViewModel? network) => DisconnectNetworkAsync(network ?? SelectedNetwork);
+
+    public async Task RemoveNetworkTemporarilyAsync(NetworkViewModel network)
+    {
+        if (network.Client is { } client)
+        {
+            await _hub.RemoveNetworkTemporarilyAsync(client).ConfigureAwait(false);
+        }
+    }
+
+    public async Task StartNetworkTemporarilyAsync(NetworkConfiguration network)
+    {
+        var client = await _hub.ConnectNetworkAsync(network).ConfigureAwait(false);
+        if (client is not null)
+        {
+            RunOnUiThread(() =>
+            {
+                IsWelcome = false;
+                ActiveChannel = GetOrCreateNetwork(client).ServerChannel;
+            });
+        }
+    }
 
     /// <summary>
     /// Single connect/disconnect action: connects the network when it is offline and disconnects

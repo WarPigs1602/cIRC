@@ -4,69 +4,105 @@ using System.Text;
 
 namespace CIrc.Core.Net;
 
-/// <summary>
-/// A minimal RFC 1413 (ident) server. It answers queries for connections owned by this client
-/// so IRC servers that require ident accept the connection. Queries that cannot be mapped to a
-/// live connection receive an ERROR reply, so no local username information is leaked.
-/// </summary>
 public sealed class IdentServer : IAsyncDisposable
 {
     private readonly int _port;
     private readonly Func<int, string?> _resolveUsername;
-    private TcpListener? _listener;
+    private Socket? _socket;
     private CancellationTokenSource? _cts;
     private Task? _acceptLoop;
 
-    /// <summary>
-    /// Creates the server. <paramref name="resolveUsername"/> maps the client's local port to the
-    /// username that should be reported for that connection, or <c>null</c> when unknown.
-    /// </summary>
     public IdentServer(int port, Func<int, string?> resolveUsername)
     {
         _port = port;
         _resolveUsername = resolveUsername;
     }
 
-    /// <summary>Starts listening. Throws if the port cannot be bound (e.g. already in use).</summary>
+    private readonly object _gate = new();
+
     public void Start()
     {
-        if (_listener is not null)
+        lock (_gate)
         {
-            return;
-        }
+            if (_socket is not null)
+            {
+                return;
+            }
 
-        _cts = new CancellationTokenSource();
-        _listener = new TcpListener(IPAddress.Any, _port);
-        _listener.Start();
-        _acceptLoop = Task.Run(() => AcceptLoopAsync(_cts.Token), CancellationToken.None);
+            var cts = new CancellationTokenSource();
+            Socket socket;
+            try
+            {
+                socket = new Socket(AddressFamily.InterNetworkV6, SocketType.Stream, ProtocolType.Tcp);
+                socket.DualMode = true;
+                socket.Bind(new IPEndPoint(IPAddress.IPv6Any, _port));
+                socket.Listen(10);
+            }
+            catch
+            {
+                cts.Dispose();
+                throw;
+            }
+
+            _cts = cts;
+            _socket = socket;
+            _acceptLoop = Task.Run(() => AcceptLoopAsync(cts.Token), CancellationToken.None);
+        }
     }
 
     public void Stop()
     {
-        _cts?.Cancel();
-        try
+        Task? loop;
+        lock (_gate)
         {
-            _listener?.Stop();
-        }
-        catch (SocketException)
-        {
-            // Already stopped.
+            if (_socket is null && _cts is null)
+            {
+                return;
+            }
+
+            try
+            {
+                _cts?.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+
+            try
+            {
+                _socket?.Dispose();
+            }
+            catch (SocketException)
+            {
+            }
+
+            loop = _acceptLoop;
+            _socket = null;
+            _cts?.Dispose();
+            _cts = null;
+            _acceptLoop = null;
         }
 
-        _listener = null;
-        _cts?.Dispose();
-        _cts = null;
-        _acceptLoop = null;
+        if (loop is not null)
+        {
+            try
+            {
+                loop.Wait(TimeSpan.FromSeconds(2));
+            }
+            catch (AggregateException)
+            {
+            }
+        }
     }
 
     private async Task AcceptLoopAsync(CancellationToken token)
     {
         while (!token.IsCancellationRequested)
         {
-            TcpClient client;
+            Socket accepted;
             try
             {
-                client = await _listener!.AcceptTcpClientAsync(token).ConfigureAwait(false);
+                accepted = await _socket!.AcceptAsync(token).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -81,54 +117,49 @@ public sealed class IdentServer : IAsyncDisposable
                 break;
             }
 
-            _ = HandleClientAsync(client, token);
+            _ = HandleClientAsync(accepted, token);
         }
     }
 
-    private async Task HandleClientAsync(TcpClient client, CancellationToken token)
+    private async Task HandleClientAsync(Socket socket, CancellationToken token)
     {
         try
         {
-            using (client)
-            using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
-            using (var linked = CancellationTokenSource.CreateLinkedTokenSource(token, timeout.Token))
+            using var stream = new NetworkStream(socket, ownsSocket: true);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, timeout.Token);
+            var buffer = new byte[128];
+            var read = 0;
+
+            while (read < buffer.Length)
             {
-                var stream = client.GetStream();
-                var buffer = new byte[128];
-                var read = 0;
-
-                while (read < buffer.Length)
+                var n = await stream.ReadAsync(buffer.AsMemory(read, buffer.Length - read), linked.Token)
+                    .ConfigureAwait(false);
+                if (n <= 0)
                 {
-                    var n = await stream.ReadAsync(buffer.AsMemory(read, buffer.Length - read), linked.Token)
-                        .ConfigureAwait(false);
-                    if (n <= 0)
-                    {
-                        return;
-                    }
-
-                    read += n;
-                    if (Array.IndexOf(buffer, (byte)'\n', 0, read) >= 0)
-                    {
-                        break;
-                    }
+                    return;
                 }
 
-                var query = Encoding.ASCII.GetString(buffer, 0, read).Trim();
-                var response = BuildResponse(query);
-                var payload = Encoding.ASCII.GetBytes(response + "\r\n");
-                await stream.WriteAsync(payload, linked.Token).ConfigureAwait(false);
-                await stream.FlushAsync(linked.Token).ConfigureAwait(false);
+                read += n;
+                if (Array.IndexOf(buffer, (byte)'\n', 0, read) >= 0)
+                {
+                    break;
+                }
             }
+
+            var query = Encoding.ASCII.GetString(buffer, 0, read).Trim();
+            var response = BuildResponse(query);
+            var payload = Encoding.ASCII.GetBytes(response + "\r\n");
+            await stream.WriteAsync(payload, linked.Token).ConfigureAwait(false);
+            await stream.FlushAsync(linked.Token).ConfigureAwait(false);
         }
         catch
         {
-            // Ignore malformed or aborted ident queries.
         }
     }
 
     private string BuildResponse(string query)
     {
-        // Query format: "<server-port>, <client-port>".
         var parts = query.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (parts.Length != 2 ||
             !int.TryParse(parts[0], out var serverPort) ||
@@ -143,7 +174,6 @@ public sealed class IdentServer : IAsyncDisposable
             return $"{serverPort}, {clientPort} : ERROR : NO-USER";
         }
 
-        // Ident usernames must not contain spaces or control characters.
         var safe = new string(username.Where(static c => c != ' ' && c != '\r' && c != '\n').ToArray());
         if (safe.Length == 0)
         {

@@ -57,7 +57,7 @@ public sealed class CtcpOptions
 
     public bool AnswerUserInfo { get; set; } = true;
 
-    public string VersionReply { get; set; } = "cIRC 1.0 (IRCv3.2, .NET)";
+    public string VersionReply { get; set; } = "cIRC {0} (IRCv3.2, .NET)";
 
     public string SourceReply { get; set; } = "https://github.com/";
 

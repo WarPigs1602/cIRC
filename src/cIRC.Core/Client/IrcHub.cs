@@ -44,6 +44,9 @@ public sealed class ScriptCommandRegistration
 public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
 {
     private readonly List<IrcClient> _clients = [];
+    private readonly Dictionary<Guid, IrcClient> _networkClients = new();
+    private readonly HashSet<Guid> _temporarilyRemovedNetworks = [];
+    private readonly HashSet<Guid> _startupNetworkIds = [];
     private readonly List<IScriptEngine> _engines = [];
     private readonly Dictionary<string, ScriptCommandRegistration> _scriptCommands = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<Action<IrcClient>> _clientSubscribers = [];
@@ -104,6 +107,8 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
     /// <summary>Raised when a script or module wants to print into a window.</summary>
     public event EventHandler<(string? Network, string? Target, string Text)>? PrintRequested;
 
+    public event EventHandler<(IrcClient Client, string? Target, string Text)>? ClientPrintRequested;
+
     /// <summary>Raised when a /LIST session begins for a network.</summary>
     public event EventHandler<(string Network, string? Target)>? ChannelListStarted;
 
@@ -124,9 +129,15 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
     /// <summary>Creates a client for the given network configuration.</summary>
     public IrcClient AddNetwork(NetworkConfiguration network)
     {
+        if (_networkClients.TryGetValue(network.Id, out var existing))
+        {
+            return existing;
+        }
+
         var options = network.ToClientOptions(Configuration);
         var client = new IrcClient(options, StsPolicies);
         _clients.Add(client);
+        _networkClients[network.Id] = client;
 
         AttachHubPipeline(client, network);
         ClientAdded?.Invoke(this, client);
@@ -146,25 +157,70 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
             return _clients.FirstOrDefault(static c => c.IsRegistered) ?? _clients.FirstOrDefault();
         }
 
-        return _clients.FirstOrDefault(c =>
+        var matches = _clients.Where(c =>
             c.Options.NetworkName.Equals(networkName, StringComparison.OrdinalIgnoreCase) ||
-            c.NetworkName.Equals(networkName, StringComparison.OrdinalIgnoreCase));
+            c.NetworkName.Equals(networkName, StringComparison.OrdinalIgnoreCase))
+            .Take(2)
+            .ToArray();
+        return matches.Length == 1 ? matches[0] : null;
+    }
+
+    public async Task RemoveNetworkTemporarilyAsync(Guid networkId, string? quitMessage = null)
+    {
+        _temporarilyRemovedNetworks.Add(networkId);
+        if (_networkClients.TryGetValue(networkId, out var client))
+        {
+            await RemoveClientAsync(client, quitMessage).ConfigureAwait(false);
+        }
     }
 
     public async Task RemoveClientAsync(IrcClient client, string? quitMessage = null)
     {
         _clients.Remove(client);
+        foreach (var networkId in _networkClients.Where(pair => pair.Value == client).Select(static pair => pair.Key).ToArray())
+        {
+            _networkClients.Remove(networkId);
+        }
         await client.DisconnectAsync(quitMessage).ConfigureAwait(false);
         await client.DisposeAsync().ConfigureAwait(false);
         ClientRemoved?.Invoke(this, client);
     }
 
+    public async Task RemoveNetworkTemporarilyAsync(IrcClient client, string? quitMessage = null)
+    {
+        foreach (var networkId in _networkClients.Where(pair => pair.Value == client).Select(static pair => pair.Key))
+        {
+            _temporarilyRemovedNetworks.Add(networkId);
+        }
+
+        await RemoveClientAsync(client, quitMessage).ConfigureAwait(false);
+    }
+
     /// <summary>Creates clients for all enabled networks in the configuration.</summary>
     public void LoadNetworksFromConfiguration()
     {
-        foreach (var network in Configuration.Networks.Where(static n => n.Enabled))
+        LoadNetworksFromConfiguration(static _ => true);
+    }
+
+    /// <summary>Loads only enabled favorite networks, for application startup.</summary>
+    public void LoadFavoriteNetworksFromConfiguration()
+    {
+        _startupNetworkIds.UnionWith(Configuration.Networks.Select(static network => network.Id));
+        LoadNetworksFromConfiguration(static network => network.IsFavorite);
+    }
+
+    /// <summary>Applies settings, adding favorites and networks newly created this session.</summary>
+    public void ApplyNetworkConfiguration()
+    {
+        LoadNetworksFromConfiguration(network =>
+            network.IsFavorite || !_startupNetworkIds.Contains(network.Id));
+    }
+
+    private void LoadNetworksFromConfiguration(Func<NetworkConfiguration, bool> shouldLoad)
+    {
+        foreach (var network in Configuration.Networks.Where(network => network.Enabled && shouldLoad(network)))
         {
-            if (FindClient(network.Name) is null)
+            if (!_temporarilyRemovedNetworks.Contains(network.Id) && !_networkClients.ContainsKey(network.Id))
             {
                 AddNetwork(network);
             }
@@ -235,7 +291,8 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
             return null;
         }
 
-        var client = FindClient(network.Name) ?? AddNetwork(network);
+        _temporarilyRemovedNetworks.Remove(network.Id);
+        var client = _networkClients.TryGetValue(network.Id, out var existing) ? existing : AddNetwork(network);
         if (!client.IsConnected)
         {
             await client.ConnectAsync().ConfigureAwait(false);
@@ -281,7 +338,7 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
             return;
         }
 
-        foreach (var network in Configuration.Networks.Where(static n => n is { Enabled: true, AutoConnect: true }).ToList())
+        foreach (var network in Configuration.Networks.Where(static n => n is { Enabled: true, IsFavorite: true, AutoConnect: true }).ToList())
         {
             await ConnectNetworkAsync(network).ConfigureAwait(false);
         }
@@ -398,7 +455,7 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
 
         client.Connected += (_, args) =>
         {
-            Print(client.NetworkName, null, args.Message!);
+            Print(client, null, args.Message!);
             Dispatch(new ScriptEvent(ScriptEvents.Connect)
                 .With("network", client.NetworkName)
                 .With("message", args.Message));
@@ -407,7 +464,7 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
         client.Registered += (_, args) =>
         {
             network.AdvanceServer();
-            Print(client.NetworkName, null, args.Message!);
+            Print(client, null, args.Message!);
             Dispatch(new ScriptEvent(ScriptEvents.Registered)
                 .With("network", client.NetworkName)
                 .With("nick", client.Nickname));
@@ -415,7 +472,7 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
 
         client.Disconnected += (_, args) =>
         {
-            Print(client.NetworkName, null, args.Message!);
+            Print(client, null, args.Message!);
             Dispatch(new ScriptEvent(ScriptEvents.Disconnect)
                 .With("network", client.NetworkName)
                 .With("message", args.Message));
@@ -425,7 +482,7 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
         {
             foreach (var line in motd.Split(Environment.NewLine))
             {
-                Print(client.NetworkName, null, line);
+                Print(client, null, line);
             }
         };
 
@@ -440,7 +497,7 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
                     {
                         isupportTokens.Add(msg.Parameters[i]);
                     }
-                    Print(client.NetworkName, null, string.Join(" ", isupportTokens));
+                    Print(client, null, string.Join(" ", isupportTokens));
                     break;
 
                 case IrcNumerics.RPL_MOTDSTART:
@@ -512,7 +569,7 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
                     var text = msg.Trailing;
                     if (!string.IsNullOrEmpty(text))
                     {
-                        Print(client.NetworkName, null, text);
+                        Print(client, null, text);
                     }
                     break;
             }
@@ -531,7 +588,7 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
                 _ => $"CAP {args.Action}: {caps}",
             };
 
-            Print(client.NetworkName, null, text);
+            Print(client, null, text);
             Dispatch(new ScriptEvent(ScriptEvents.CapabilityChange)
                 .With("network", client.NetworkName)
                 .With("action", args.Action)
@@ -541,7 +598,7 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
         client.SaslProgress += (_, args) =>
         {
             var status = args.Success ? "success" : "in progress";
-            Print(client.NetworkName, null, $"SASL {args.Mechanism} {status}: {args.Message}");
+            Print(client, null, $"SASL {args.Mechanism} {status}: {args.Message}");
             Dispatch(new ScriptEvent(ScriptEvents.Sasl)
                 .With("network", client.NetworkName)
                 .With("mechanism", args.Mechanism)
@@ -553,7 +610,7 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
         {
             var nicks = string.Join(',', args.Nicks);
             var status = args.Online ? "online" : "offline";
-            Print(client.NetworkName, null, $"MONITOR {status}: {nicks}");
+            Print(client, null, $"MONITOR {status}: {nicks}");
             Dispatch(new ScriptEvent(ScriptEvents.Monitor)
                 .With("network", client.NetworkName)
                 .With("nicks", nicks)
@@ -564,7 +621,7 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
         {
             if (args.Message is not null)
             {
-                Print(client.NetworkName, null, args.Message);
+                Print(client, null, args.Message);
             }
         };
     }
@@ -630,7 +687,7 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
         var text = args.IsReply
             ? $"{args.SenderNick} CTCP {args.Command}: {args.Arguments}"
             : $"{args.SenderNick} requested CTCP {args.Command}";
-        Print(client.NetworkName, windowTarget, text);
+        Print(client, windowTarget, text);
     }
 
     private bool DetectHighlight(IrcClient client, IrcNoticeOrMessageEventArgs args, string text)
@@ -832,6 +889,9 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
     public void Print(string? networkName, string? target, string text) =>
         PrintRequested?.Invoke(this, (networkName, target, text));
 
+    private void Print(IrcClient client, string? target, string text) =>
+        ClientPrintRequested?.Invoke(this, (client, target, text));
+
     private void PrintWhois(IrcClient client, IrcWhoisEventArgs whois)
     {
         var user = whois.User;
@@ -862,7 +922,7 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
 
         foreach (var line in lines)
         {
-            Print(client.NetworkName, whois.Target, line);
+            Print(client, whois.Target, line);
         }
     }
 
@@ -992,4 +1052,3 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
         Logger.Dispose();
     }
 }
-
