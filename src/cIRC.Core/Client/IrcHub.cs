@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Net.Sockets;
+using System.Text.Json;
 using CIrc.Core.Capabilities;
 using CIrc.Core.Configuration;
 using CIrc.Core.Irc;
@@ -45,6 +46,7 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
 {
     private readonly List<IrcClient> _clients = [];
     private readonly Dictionary<Guid, IrcClient> _networkClients = new();
+    private readonly Dictionary<Guid, string> _networkConfigurationSnapshots = new();
     private readonly HashSet<Guid> _temporarilyRemovedNetworks = [];
     private readonly HashSet<Guid> _startupNetworkIds = [];
     private readonly List<IScriptEngine> _engines = [];
@@ -138,6 +140,7 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
         var client = new IrcClient(options, StsPolicies);
         _clients.Add(client);
         _networkClients[network.Id] = client;
+        _networkConfigurationSnapshots[network.Id] = CreateNetworkConfigurationSnapshot(network);
 
         AttachHubPipeline(client, network);
         ClientAdded?.Invoke(this, client);
@@ -180,6 +183,7 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
         foreach (var networkId in _networkClients.Where(pair => pair.Value == client).Select(static pair => pair.Key).ToArray())
         {
             _networkClients.Remove(networkId);
+            _networkConfigurationSnapshots.Remove(networkId);
         }
         await client.DisconnectAsync(quitMessage).ConfigureAwait(false);
         await client.DisposeAsync().ConfigureAwait(false);
@@ -212,8 +216,46 @@ public sealed class IrcHub : IScriptHost, IModuleContext, IAsyncDisposable
     /// <summary>Applies settings, adding favorites and networks newly created this session.</summary>
     public void ApplyNetworkConfiguration()
     {
+        _ = ApplyNetworkConfigurationAsync();
+    }
+
+    private string CreateNetworkConfigurationSnapshot(NetworkConfiguration network)
+    {
+        return JsonSerializer.Serialize(new
+        {
+            Network = network,
+            Configuration.Identity,
+            Configuration.Proxy,
+            Configuration.Behaviour,
+            Configuration.Appearance,
+        }, ConfigurationManager.JsonOptions);
+    }
+
+    public Task ApplyNetworkConfigurationAsync()
+    {
+        Logger.ApplyConfiguration(Configuration.Logging);
+        Ignores.Rules = Configuration.Ignores;
+        var removalTasks = new List<Task>();
+
+        foreach (var pair in _networkClients.ToArray())
+        {
+            var network = Configuration.Networks.FirstOrDefault(candidate =>
+                candidate.Id == pair.Key);
+
+            var optionsChanged = network is not null &&
+                (!_networkConfigurationSnapshots.TryGetValue(pair.Key, out var snapshot) ||
+                 !string.Equals(snapshot, CreateNetworkConfigurationSnapshot(network), StringComparison.Ordinal));
+
+            if (network is null || !network.Enabled || optionsChanged)
+            {
+                removalTasks.Add(RemoveClientAsync(pair.Value, Configuration.Identity.QuitMessage));
+            }
+        }
+
         LoadNetworksFromConfiguration(network =>
             network.IsFavorite || !_startupNetworkIds.Contains(network.Id));
+        StartIdentServer();
+        return Task.WhenAll(removalTasks);
     }
 
     private void LoadNetworksFromConfiguration(Func<NetworkConfiguration, bool> shouldLoad)

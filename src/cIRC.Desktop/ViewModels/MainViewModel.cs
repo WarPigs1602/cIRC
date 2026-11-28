@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using CIrc.Core.Client;
 using CIrc.Core.Configuration;
 using CIrc.Core.Localization;
+using CIrc.Core.Formatting;
 using CIrc.Core.State;
 using CIrc.Desktop.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -754,6 +755,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 Owner = vm,
                 Nick = member.Nick,
                 DisplayName = member.Nick,
+                Hostmask = member.User.Mask,
                 Rank = member.Rank,
                 IsAway = member.User.IsAway,
                 AwayMessage = member.User.AwayMessage,
@@ -1142,6 +1144,42 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             var mask = client.State.FindUser(nick.Nick)?.Mask ?? $"{nick.Nick}!*@*";
             _hub.Ignores.Add(mask, IgnoreFlags.All, owner.Network.Name);
+        }
+    }
+
+    [RelayCommand]
+    private void InviteNick(NickViewModel? nick)
+    {
+        if (nick?.Owner is { Network.Client: { } client } owner)
+        {
+            _ = client.InviteAsync(nick.Nick, owner.Name);
+        }
+    }
+
+    [RelayCommand]
+    private void CtcpVersionNick(NickViewModel? nick)
+    {
+        if (nick?.Owner?.Network?.Client is { } client)
+        {
+            _ = client.SendCtcpAsync(nick.Nick, Ctcp.Version);
+        }
+    }
+
+    [RelayCommand]
+    private void CtcpPingNick(NickViewModel? nick)
+    {
+        if (nick?.Owner?.Network?.Client is { } client)
+        {
+            _ = client.SendCtcpAsync(nick.Nick, Ctcp.Ping, Environment.TickCount64.ToString());
+        }
+    }
+
+    [RelayCommand]
+    private void CtcpTimeNick(NickViewModel? nick)
+    {
+        if (nick?.Owner?.Network?.Client is { } client)
+        {
+            _ = client.SendCtcpAsync(nick.Nick, Ctcp.Time);
         }
     }
 

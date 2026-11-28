@@ -118,7 +118,17 @@ internal static class NickActions
             var nick = list[0];
             items.Add(MakeItem(nick, list, Tr.Instance.Get("nicklist.contextQuery"), "query", hideSelf: true));
             items.Add(MakeItem(nick, list, Tr.Instance.Get("nicklist.contextWhois"), "whois"));
+            if (nick.Owner?.Kind == ChannelKind.Channel)
+            {
+                items.Add(MakeItem(nick, list, Tr.Instance.Get("nicklist.contextInvite"), "invite", hideSelf: true));
+            }
+            items.Add(new Separator());
+            items.Add(MakeItem(nick, list, Tr.Instance.Get("nicklist.contextCtcpVersion"), "ctcpversion", hideSelf: true));
+            items.Add(MakeItem(nick, list, Tr.Instance.Get("nicklist.contextCtcpPing"), "ctcpping", hideSelf: true));
+            items.Add(MakeItem(nick, list, Tr.Instance.Get("nicklist.contextCtcpTime"), "ctcptime", hideSelf: true));
+            items.Add(new Separator());
             items.Add(MakeItem(nick, list, Tr.Instance.Get("nicklist.contextCopy"), "copy"));
+            items.Add(MakeItem(nick, list, Tr.Instance.Get("nicklist.contextCopyHostmask"), "copyhostmask"));
             items.Add(new Separator());
         }
         else
@@ -200,6 +210,15 @@ internal static class NickActions
                     _ = tl.Clipboard?.SetTextAsync(targets[0].Nick);
                 }
                 return;
+            case "copyhostmask":
+                if (item.GetVisualRoot() is TopLevel hostmaskTopLevel)
+                {
+                    var mask = !string.IsNullOrWhiteSpace(targets[0].Hostmask)
+                        ? targets[0].Hostmask
+                        : $"{targets[0].Nick}!*@*";
+                    _ = hostmaskTopLevel.Clipboard?.SetTextAsync(mask);
+                }
+                return;
             case "copynicks":
                 {
                     if (item.GetVisualRoot() is TopLevel top)
@@ -223,6 +242,18 @@ internal static class NickActions
                 break;
             case "whois":
                 main.WhoisNickCommand.Execute(targets[0]);
+                break;
+            case "invite":
+                main.InviteNickCommand.Execute(targets[0]);
+                break;
+            case "ctcpversion":
+                main.CtcpVersionNickCommand.Execute(targets[0]);
+                break;
+            case "ctcpping":
+                main.CtcpPingNickCommand.Execute(targets[0]);
+                break;
+            case "ctcptime":
+                main.CtcpTimeNickCommand.Execute(targets[0]);
                 break;
             case "ignore":
                 main.IgnoreNickCommand.Execute(targets[0]);

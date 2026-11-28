@@ -111,6 +111,10 @@ public sealed class ConfigurationManager : IDisposable
 
     public void Save(ClientConfiguration configuration)
     {
+        // Mark the write before touching the file. FileSystemWatcher events can be queued and
+        // delivered as soon as File.Replace/File.Move completes, before this method returns.
+        _lastWrite = DateTime.UtcNow;
+
         try
         {
             var directory = Path.GetDirectoryName(FilePath);
@@ -132,7 +136,6 @@ public sealed class ConfigurationManager : IDisposable
                 File.Move(temporary, FilePath);
             }
 
-            _lastWrite = DateTime.UtcNow;
             Configuration = configuration;
         }
         catch (Exception ex)

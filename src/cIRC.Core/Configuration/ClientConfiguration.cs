@@ -188,6 +188,14 @@ public sealed class NotificationConfiguration
 
     public List<string> HighlightIgnoreNicks { get; set; } = [];
 
+    [JsonIgnore]
+    public string HighlightIgnoreNicksText
+    {
+        get => string.Join("\n", HighlightIgnoreNicks);
+        set => HighlightIgnoreNicks = value.Split('\n', System.StringSplitOptions.RemoveEmptyEntries)
+                                             .Select(s => s.Trim()).ToList();
+    }
+
     public bool NotifyOnPrivateMessage { get; set; } = true;
 
     public bool NotifyOnHighlight { get; set; } = true;

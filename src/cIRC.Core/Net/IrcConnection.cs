@@ -163,7 +163,11 @@ public sealed class IrcConnection : IAsyncDisposable
     public IrcConnection(IrcConnectionOptions options)
     {
         _options = options;
-        _tokens = Math.Max(1, options.Flood.BurstSize);
+        var burstSize = Math.Clamp(options.Flood.BurstSize, 1, 100);
+        var messagesPerSecond = Math.Clamp(options.Flood.MessagesPerSecond, 0.01, 100);
+        options.Flood.BurstSize = burstSize;
+        options.Flood.MessagesPerSecond = messagesPerSecond;
+        _tokens = burstSize;
     }
 
     private readonly record struct OutgoingLine(string Line, bool CountsAgainstFloodLimit);

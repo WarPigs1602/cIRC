@@ -170,6 +170,20 @@
                   <TextBlock Classes="FieldLabel" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.timestampFormat]}"/>
                   <TextBox Text="{Binding Appearance.TimestampFormat}" Watermark="HH:mm:ss" Width="160" HorizontalAlignment="Left"/>
                 </StackPanel>
+                <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.useEmojiFont]}"
+                          IsChecked="{Binding Appearance.UseSeparateEmojiFont}"/>
+                <StackPanel Classes="Field">
+                  <TextBlock Classes="FieldLabel" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.emojiFont]}"/>
+                  <TextBox Text="{Binding Appearance.EmojiFontFamily}" Width="280" HorizontalAlignment="Left"/>
+                </StackPanel>
+                <StackPanel Classes="Field">
+                  <TextBlock Classes="FieldLabel" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.emojiScale]}"/>
+                  <NumericUpDown Value="{Binding Appearance.EmojiScale}" Minimum="0.5" Maximum="3" Increment="0.05" Width="140" HorizontalAlignment="Left"/>
+                </StackPanel>
+                <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.expandShortcodes]}"
+                          IsChecked="{Binding Appearance.ExpandEmojiShortcodes}"/>
+                <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.normaliseEmoji]}"
+                          IsChecked="{Binding Appearance.NormaliseOutgoingEmoji}"/>
               </StackPanel>
             </Border>
           </StackPanel>
@@ -186,14 +200,30 @@
                 <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.showTopicBar]}" IsChecked="{Binding Appearance.ShowTopicBar}"/>
                 <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.showJoinPart]}" IsChecked="{Binding Appearance.ShowJoinPartQuit}"/>
                 <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.showModes]}" IsChecked="{Binding Appearance.ShowModeChanges}"/>
+                <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.showStatusBar]}" IsChecked="{Binding Appearance.ShowStatusBar}"/>
+                <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.showSeenMarker]}" IsChecked="{Binding Appearance.ShowSeenMarker}"/>
                 <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.stripFormatting]}" IsChecked="{Binding Appearance.StripIncomingFormatting}"/>
                 <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.compactLayout]}" IsChecked="{Binding Appearance.CompactLayout}"/>
               </StackPanel>
             </Border>
             <Border Classes="Card">
-              <StackPanel Classes="Field">
-                <TextBlock Classes="FieldLabel" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.scrollback]}"/>
-                <NumericUpDown Value="{Binding Appearance.Scrollback}" Minimum="100" Maximum="50000" Increment="100" Width="160" HorizontalAlignment="Left"/>
+              <StackPanel Spacing="10">
+                <StackPanel Classes="Field">
+                  <TextBlock Classes="FieldLabel" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.scrollback]}"/>
+                  <NumericUpDown Value="{Binding Appearance.Scrollback}" Minimum="100" Maximum="50000" Increment="100" Width="160" HorizontalAlignment="Left"/>
+                </StackPanel>
+                <StackPanel Classes="Field">
+                  <TextBlock Classes="FieldLabel" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.nickListWidth]}"/>
+                  <NumericUpDown Value="{Binding Appearance.NickListWidth}" Minimum="120" Maximum="400" Increment="10" Width="160" HorizontalAlignment="Left"/>
+                </StackPanel>
+                <StackPanel Classes="Field">
+                  <TextBlock Classes="FieldLabel" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.networkTreeWidth]}"/>
+                  <NumericUpDown Value="{Binding Appearance.NetworkTreeWidth}" Minimum="160" Maximum="400" Increment="10" Width="160" HorizontalAlignment="Left"/>
+                </StackPanel>
+                <StackPanel Classes="Field">
+                  <TextBlock Classes="FieldLabel" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.lineSpacing]}"/>
+                  <NumericUpDown Value="{Binding Appearance.LineSpacing}" Minimum="0" Maximum="12" Increment="1" Width="160" HorizontalAlignment="Left"/>
+                </StackPanel>
               </StackPanel>
             </Border>
           </StackPanel>
@@ -208,6 +238,11 @@
                 <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.rejoinOnKick]}" IsChecked="{Binding Behaviour.RejoinOnKick}"/>
                 <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.confirmQuit]}" IsChecked="{Binding Behaviour.ConfirmOnQuit}"/>
                 <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.requestChatHistory]}" IsChecked="{Binding Behaviour.RequestChatHistory}"/>
+                <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.autoAwayEnabled]}" IsChecked="{Binding Behaviour.AutoAwayEnabled}"/>
+                <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.openQueryOnNotice]}" IsChecked="{Binding Behaviour.OpenQueryOnNotice}"/>
+                <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.openQueryOnPrivateMessage]}" IsChecked="{Binding Behaviour.OpenQueryOnPrivateMessage}"/>
+                <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.showNoticesInActiveWindow]}" IsChecked="{Binding Behaviour.ShowNoticesInActiveWindow}"/>
+                <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.showPrivateMessagesInActiveWindow]}" IsChecked="{Binding Behaviour.ShowPrivateMessagesInActiveWindow}"/>
               </StackPanel>
             </Border>
             <Border Classes="Card">
@@ -286,6 +321,19 @@
                 <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.playSound]}" IsChecked="{Binding Notifications.PlaySound}"/>
               </StackPanel>
             </Border>
+            <Border Classes="Card">
+              <StackPanel Spacing="10">
+                <StackPanel Classes="Field">
+                  <TextBlock Classes="FieldLabel" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.soundFile]}"/>
+                  <TextBox Text="{Binding Notifications.SoundFile}" Width="320"/>
+                </StackPanel>
+                <StackPanel Classes="Field">
+                  <TextBlock Classes="FieldLabel" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.highlightIgnoreNicks]}"/>
+                  <TextBox Text="{Binding Notifications.HighlightIgnoreNicksText}" AcceptsReturn="True" Height="100"
+                           Watermark="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.highlightIgnoreNicksWatermark]}"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
           </StackPanel>
 
           <!-- Notifications: Highlight Words -->
@@ -323,6 +371,10 @@
                 <StackPanel Classes="Field">
                   <TextBlock Classes="FieldLabel" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.retainedFiles]}"/>
                   <NumericUpDown Value="{Binding Logging.RetainedFiles}" Minimum="1" Maximum="20" Width="140" HorizontalAlignment="Left"/>
+                </StackPanel>
+                <StackPanel Classes="Field">
+                  <TextBlock Classes="FieldLabel" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[settings.timestampFormat]}"/>
+                  <TextBox Text="{Binding Logging.TimestampFormat}" Width="180"/>
                 </StackPanel>
               </StackPanel>
             </Border>

@@ -155,6 +155,27 @@ public class IrcHubConnectTests
         Assert.Empty(hub.Clients);
     }
 
+    [Fact]
+    public void FloodConfiguration_IsMappedToConnectionOptions()
+    {
+        var network = CreateNetwork("Flood", 6667, autoConnect: false);
+        network.Flood = new FloodConfiguration
+        {
+            Enabled = true,
+            BurstSize = 8,
+            MessagesPerSecond = 2.5,
+            BytePenaltyMilliseconds = 25,
+        };
+        var root = new ClientConfiguration();
+
+        var options = network.ToClientOptions(root);
+
+        Assert.True(options.Connection.Flood.Enabled);
+        Assert.Equal(8, options.Connection.Flood.BurstSize);
+        Assert.Equal(2.5, options.Connection.Flood.MessagesPerSecond);
+        Assert.Equal(25, options.Connection.Flood.BytePenaltyMilliseconds);
+    }
+
     private static IrcHub CreateHub(out ClientConfiguration configuration)
     {
         var manager = new ConfigurationManager(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()));

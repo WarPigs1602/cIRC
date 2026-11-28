@@ -650,8 +650,7 @@ public partial class MainWindow : Window
 
     private void ApplySettings(MainViewModel vm)
     {
-        vm.Hub.StartIdentServer();
-        vm.Hub.ApplyNetworkConfiguration();
+        _ = vm.Hub.ApplyNetworkConfigurationAsync();
         ApplyAppearance();
     }
 
@@ -675,6 +674,13 @@ public partial class MainWindow : Window
         InputBox.FontSize = appearance.FontSize;
         NickListBox.FontFamily = fontFamily;
         NickListBox.FontSize = appearance.FontSize;
+
+        LayoutGrid.ColumnDefinitions[0].Width = new GridLength(appearance.NetworkTreeWidth);
+        ViewModel.ShowNickList = appearance.ShowNickList;
+        ViewModel.ShowTopicBar = appearance.ShowTopicBar;
+        ViewModel.ShowStatusBar = appearance.ShowStatusBar;
+        NickListBorder.Width = appearance.NickListWidth;
+        ChatBox.LineHeight = appearance.FontSize + appearance.LineSpacing;
 
         // Put the emoji font first so colour emoji glyphs are preferred over any monochrome
         // emoji that the text font might carry, while normal text still falls through to it.

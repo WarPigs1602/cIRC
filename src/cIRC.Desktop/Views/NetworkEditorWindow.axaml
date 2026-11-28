@@ -59,6 +59,7 @@
                           IsChecked="{Binding AutoConnect}" Margin="0,2,0,0"/>
               </StackPanel>
             </Border>
+
           </StackPanel>
 
           <!-- ==================== Identity ==================== -->
@@ -269,6 +270,30 @@
                           IsChecked="{Binding Network.UseMonitor}" Margin="0,2,0,0"/>
                 <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.autoRejoinOnKick]}"
                           IsChecked="{Binding Network.AutoRejoinOnKick}" Margin="0,2,0,0"/>
+              </StackPanel>
+            </Border>
+
+            <TextBlock Classes="SubTitle" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.floodProtection]}"/>
+            <Border Classes="Card">
+              <StackPanel Spacing="9">
+                <CheckBox Content="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.floodEnabled]}"
+                          IsChecked="{Binding Network.Flood.Enabled}"/>
+                <Grid Classes="Field" ColumnDefinitions="160,*">
+                  <TextBlock Classes="FieldLabel" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.floodBurstSize]}"/>
+                  <NumericUpDown Grid.Column="1" Value="{Binding Network.Flood.BurstSize}"
+                                 Minimum="1" Maximum="100" Increment="1" Width="140" HorizontalAlignment="Left"/>
+                </Grid>
+                <Grid Classes="Field" ColumnDefinitions="160,*">
+                  <TextBlock Classes="FieldLabel" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.floodMessagesPerSecond]}"/>
+                  <NumericUpDown Grid.Column="1" Value="{Binding Network.Flood.MessagesPerSecond}"
+                                 Minimum="0.01" Maximum="100" Increment="0.25" FormatString="0.##"
+                                 Width="140" HorizontalAlignment="Left"/>
+                </Grid>
+                <Grid Classes="Field" ColumnDefinitions="160,*">
+                  <TextBlock Classes="FieldLabel" Text="{Binding Source={x:Static ui:Tr.Instance}, Path=[dialog.floodBytePenalty]}"/>
+                  <NumericUpDown Grid.Column="1" Value="{Binding Network.Flood.BytePenaltyMilliseconds}"
+                                 Minimum="0" Maximum="1000" Increment="10" Width="140" HorizontalAlignment="Left"/>
+                </Grid>
               </StackPanel>
             </Border>
           </StackPanel>

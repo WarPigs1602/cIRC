@@ -1,8 +1,10 @@
 using System.Diagnostics;
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using CIrc.Core.Configuration;
 using CIrc.Core.Localization;
 using CIrc.Desktop.ViewModels;
@@ -14,6 +16,8 @@ public partial class SettingsWindow : Window
     private readonly SettingsViewModel _settingsVm = null!;
     private readonly MainViewModel _mainViewModel = null!;
     private readonly string _originalLanguage = null!;
+    private readonly EventHandler<ClientConfiguration>? _configurationReloadedHandler;
+    private bool _configurationReloaded;
 
     public event EventHandler? SettingsApplied;
 
@@ -28,6 +32,19 @@ public partial class SettingsWindow : Window
         _settingsVm = new SettingsViewModel(mainViewModel.Hub.ConfigManager);
         DataContext = _settingsVm;
         _originalLanguage = mainViewModel.Hub.Configuration.Language;
+        _configurationReloadedHandler = (_, _) =>
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (IsVisible)
+                {
+                    _configurationReloaded = true;
+                    Close(false);
+                }
+            });
+        };
+        mainViewModel.Hub.ConfigManager.Reloaded += _configurationReloadedHandler;
+        Closed += OnSettingsClosed;
 
         // Expand top-level nodes and select first leaf
         // Show the first panel right away; setting IsSelected before the tree is attached does not raise SelectionChanged.
@@ -64,6 +81,12 @@ public partial class SettingsWindow : Window
 
     private async void OnOkClick(object? sender, RoutedEventArgs e)
     {
+        if (_configurationReloaded)
+        {
+            Close(false);
+            return;
+        }
+
         if (LanguageChanged)
         {
             var tr = JsonLocalizer.Instance;
@@ -90,12 +113,6 @@ public partial class SettingsWindow : Window
 
     private void OnCancelClick(object? sender, RoutedEventArgs e)
     {
-        if (LanguageChanged)
-        {
-            _settingsVm.Configuration.Language = _originalLanguage;
-        }
-
-        _settingsVm.Save();
         Close(false);
     }
 
@@ -145,28 +162,46 @@ public partial class SettingsWindow : Window
 
     private void OnApplyClick(object? sender, RoutedEventArgs e)
     {
+        if (_configurationReloaded)
+        {
+            Close(false);
+            return;
+        }
+
         _settingsVm.Save();
         SettingsApplied?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnSettingsClosed(object? sender, EventArgs e)
+    {
+        if (_configurationReloadedHandler is not null)
+        {
+            _mainViewModel.Hub.ConfigManager.Reloaded -= _configurationReloadedHandler;
+        }
+
+        Closed -= OnSettingsClosed;
     }
 
     private async void OnEditNetworkClick(object? sender, RoutedEventArgs e)
     {
         if (_settingsVm.SelectedNetwork is { } network)
         {
-            var editor = new NetworkEditorWindow(network).WithTaskbarEntry(this);
+            var json = JsonSerializer.Serialize(network, ConfigurationManager.JsonOptions);
+            var networkCopy = JsonSerializer.Deserialize<NetworkConfiguration>(json, ConfigurationManager.JsonOptions)
+                ?? new NetworkConfiguration();
+            var editor = new NetworkEditorWindow(networkCopy).WithTaskbarEntry(this);
             var accepted = await editor.ShowDialog<bool?>(this) == true;
-
-            // The editor changes the network object in place; re-insert it so the list shows the new name.
-            var index = _settingsVm.Networks.IndexOf(network);
-            if (index >= 0)
-            {
-                _settingsVm.Networks.RemoveAt(index);
-                _settingsVm.Networks.Insert(index, network);
-                _settingsVm.SelectedNetwork = network;
-            }
 
             if (accepted)
             {
+                var index = _settingsVm.Networks.IndexOf(network);
+                if (index >= 0)
+                {
+                    _settingsVm.Networks.RemoveAt(index);
+                    _settingsVm.Networks.Insert(index, networkCopy);
+                    _settingsVm.SelectedNetwork = networkCopy;
+                }
+
                 _settingsVm.Save();
                 SettingsApplied?.Invoke(this, EventArgs.Empty);
             }

@@ -367,9 +367,9 @@ public sealed class NetworkConfiguration
                 Flood = new FloodSettings
                 {
                     Enabled = Flood.Enabled,
-                    BurstSize = Flood.BurstSize,
-                    MessagesPerSecond = Flood.MessagesPerSecond,
-                    BytePenaltyMilliseconds = Flood.BytePenaltyMilliseconds,
+                    BurstSize = Math.Clamp(Flood.BurstSize, 1, 100),
+                    MessagesPerSecond = Math.Clamp(Flood.MessagesPerSecond, 0.01, 100),
+                    BytePenaltyMilliseconds = Math.Clamp(Flood.BytePenaltyMilliseconds, 0, 1000),
                 },
             },
         };

@@ -25,6 +25,9 @@ public sealed partial class NickViewModel : ObservableObject
     private string _nick = string.Empty;
 
     [ObservableProperty]
+    private string _hostmask = string.Empty;
+
+    [ObservableProperty]
     private string _displayName = string.Empty;
 
     [ObservableProperty]

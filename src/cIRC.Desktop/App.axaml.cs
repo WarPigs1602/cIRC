@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using CIrc.Core.Client;
 using CIrc.Core.Configuration;
 using CIrc.Core.Localization;
@@ -48,6 +49,18 @@ public partial class App : Application
 
             var mainWindow = new MainWindow { DataContext = viewModel };
             mainWindow.Icon = AppLogo.CreateWindowIcon();
+
+            configManager.Reloaded += (_, reloaded) =>
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    Configuration = reloaded;
+                    localizer.SetLanguage(reloaded.Language);
+                    _ = hub.ApplyNetworkConfigurationAsync();
+                    mainWindow.ApplyAppearance();
+                });
+            };
+
             desktop.MainWindow = mainWindow;
             mainWindow.Show();
 

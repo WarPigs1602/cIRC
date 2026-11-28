@@ -17,7 +17,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public SettingsViewModel(ConfigurationManager manager)
     {
         _manager = manager;
-        Configuration = manager.Configuration;
+        Configuration = ConfigurationManager.Clone(manager.Configuration);
     }
 
     public ClientConfiguration Configuration { get; }

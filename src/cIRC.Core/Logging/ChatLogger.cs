@@ -19,6 +19,20 @@ public sealed class ChatLogger(LoggingConfiguration configuration) : IDisposable
 
     public event EventHandler<string>? Error;
 
+    public void ApplyConfiguration(LoggingConfiguration configuration)
+    {
+        lock (_gate)
+        {
+            foreach (var writer in _writers.Values)
+            {
+                writer.Dispose();
+            }
+
+            _writers.Clear();
+            Configuration = configuration;
+        }
+    }
+
     public void Log(string network, string? target, string text)
     {
         if (!Configuration.Enabled)
