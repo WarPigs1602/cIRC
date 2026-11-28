@@ -6,6 +6,8 @@ message tags, batch, labeled-response, chathistory, monitor, …) and ships with
 powerful Lua scripting engine that can load **many scripts at once** and drive
 almost every feature of the client.
 
+Licensed under the [MIT License](LICENSE).
+
 ---
 
 ## Table of contents

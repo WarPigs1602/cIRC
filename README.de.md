@@ -7,6 +7,8 @@ chathistory, monitor, …) und bringt eine leistungsfähige Lua-Scripting-Engine
 mit, die **beliebig viele Skripte gleichzeitig** laden kann und fast jede
 Funktion des Clients steuern kann.
 
+Veröffentlicht unter der [MIT-Lizenz](LICENSE).
+
 ---
 
 ## Inhaltsverzeichnis
